@@ -25,6 +25,7 @@ import { openAnswers } from "./probe-answers.js";
 import { openTravel } from "./travel.js";
 import { loadPhotos, savePhotos, clearPhotos, shrink } from "./photos.js";
 import { sfx } from "./sfx.js";
+import { makeFx } from "./fx.js";
 
 const EYE = 1.6, WALK = 2.1, RUN = 3.4, REACH = 1.6, PITCH_MAX = 1.48;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1026,6 +1027,9 @@ export async function createSite(root, def, opts = {}) {
     for (const l of lamps) l.light.intensity = L.lamp ?? 2.2;
   }
 
+  // 지는 은행잎과 방 안의 먼지 (보이기만 한다)
+  const fx = makeFx(scene, nodes, def);
+
   // ── 한 프레임 ──
   let raf = 0, statT = 0, frames = 0, lastT = performance.now();
   function frame(now = performance.now()) {
@@ -1064,6 +1068,7 @@ export async function createSite(root, def, opts = {}) {
     updateSpots(dt);
     updateTools(dt);
     updateLight(dt);
+    fx.update(dt, lightNow.sky < 0 ? 1 : lightNow.sky);
     if (irSprite) {
       irSprite.visible = irOn();
       irSprite.material.opacity = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 260));
@@ -1187,8 +1192,33 @@ export async function createSite(root, def, opts = {}) {
   const ambience = startAmbience(canvas);
   frame();
   // 처음 들어선 곳에서는 현장 스케치가, 옮겨 온 곳에서는 도착한 시각이 흐른다
-  const hello = [...(arrived ? [`${def.title} · ${fmtClock(st.minute)}`] : []), ...(firstVisit && def.sketch ? def.sketch : [])];
-  if (hello.length) hud.sketch(hello);
+  // 도착 연출: 위아래로 검은 띠가 내려오고 곳과 시각이 뜬다. 화면은 좁게 잡았다가 천천히 물러나며 제자리를 찾는다.
+  // 처음 들어선 곳에서는 현장 스케치까지 흐르고, 다시 온 곳에서는 짧게 지나간다. 무엇이든 누르면 걷힌다.
+  if (arrived || (firstVisit && def.sketch)) {
+    const long = Boolean(firstVisit && def.sketch), dur = long ? 6.6 : 3.6, fov0 = camera.fov;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const end = hud.arrive({ place: def.place, title: def.title, clock: fmtClock(st.minute), lines: long ? def.sketch : [] });
+    let t = 0, cut = false;
+    const skip = () => {
+      cut = true;
+      end(true);
+    };
+    window.addEventListener("keydown", skip, { once: true });
+    canvas.addEventListener("pointerdown", skip, { once: true });
+    anims.push((dt) => {
+      t += dt * (cut ? 5 : 1);
+      if (t >= dur - 0.9) end();
+      const k = still ? 0 : 1 - ease(Math.min(1, t / dur));
+      V.yaw += k * 0.2;
+      V.pitch += k * 0.045;
+      camera.fov = fov0 - 17 * k;
+      camera.updateProjectionMatrix();
+      if (t < dur) return true;
+      window.removeEventListener("keydown", skip);
+      canvas.removeEventListener("pointerdown", skip);
+      return false;
+    });
+  }
   runTriggers();
 
   const api = {
@@ -1223,6 +1253,7 @@ export async function createSite(root, def, opts = {}) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       ambience?.stop();
+      fx.dispose();
       bake?.dispose();
       draco.dispose();
       window.removeEventListener("keydown", onKey);

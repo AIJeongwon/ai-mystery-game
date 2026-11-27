@@ -435,6 +435,12 @@
 .tv-route.on { opacity: 0.55; }
 .tv-route.drawn { opacity: 1; stroke-width: 3.4; stroke-dasharray: 100; stroke-dashoffset: 100; animation: tv-draw 0.74s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
 @keyframes tv-draw { to { stroke-dashoffset: 0; } }
+.tv-route.run { opacity: 1; stroke-width: 3.4; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.tv-runner { pointer-events: none; }
+.tv-runner-dot { fill: var(--pencil); }
+.tv-runner-ring { fill: none; stroke: var(--pencil); stroke-width: 1.6; opacity: 0.55; transform-box: fill-box; transform-origin: center; animation: tv-runner 0.9s ease-out infinite; }
+@keyframes tv-runner { from { transform: scale(0.5); opacity: 0.8; } to { transform: scale(1.5); opacity: 0; } }
+.tv-clock.run { color: var(--pencil); font-size: 16px; transition: color 0.2s; }
 .tv-tag { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 .tv-tag.on { opacity: 1; }
 .tv-tag rect { fill: var(--memo); stroke: rgba(60, 54, 44, 0.25); stroke-width: 0.8; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }

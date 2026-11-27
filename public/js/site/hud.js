@@ -50,7 +50,7 @@ export function makeHud(root) {
   const stats = el("div.s-stats.off");
   const tool = el("div.s-tool.off");
   const veil = el("div.s-veil");
-  const layer = el("div.s-hud", el("div.s-top", el("div.s-where", place, clock), question), dot, lookHint, prompt, caption, toasts, belt, sketch, bubble, tool, stats, flash, veil);
+  const layer = el("div.s-hud", el("div.s-vignette"), el("div.s-top", el("div.s-where", place, clock), question), dot, lookHint, prompt, caption, toasts, belt, sketch, bubble, tool, stats, flash, veil);
   root.append(layer);
 
   const hud = { layer, tool, busy: false };
@@ -154,6 +154,27 @@ export function makeHud(root) {
     sketch.classList.remove("off");
     await sleep(5200);
     sketch.classList.add("off");
+  };
+
+  // 도착 연출: 위아래 검은 띠, 곳과 시각, 현장 스케치. 돌려주는 함수를 부르면 걷힌다(fast: 바로).
+  hud.arrive = ({ place, title, clock, lines = [] }) => {
+    const region = place.includes(" · ") ? place.split(" · ")[0] : "";
+    const text = el("div.s-cine-lines", ...lines.map((l, i) => {
+      const p = el("p", l);
+      p.style.animationDelay = `${1.7 + i * 1.2}s`;
+      return p;
+    }));
+    const cine = el("div.s-cine", el("div.s-cine-bar.top"), el("div.s-cine-bar.bot"), el("div.s-cine-card", el("small", region), el("b", title), el("i", clock), text));
+    layer.append(cine);
+    layer.classList.add("cine");
+    let gone = false;
+    return (fast = false) => {
+      if (gone) return;
+      gone = true;
+      layer.classList.remove("cine");
+      cine.classList.add(fast ? "cut" : "out");
+      setTimeout(() => cine.remove(), 1000);
+    };
   };
 
   // 인물의 한마디 (머리 위)

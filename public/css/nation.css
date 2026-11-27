@@ -19,6 +19,19 @@
 @media (max-width: 900px) { .hud-field .crumbs { display: none; } }
 
 /* 처음 들어설 때 지도 위에 잠깐 뜨는 글 */
+/* 속보 띠 */
+.field-wire { position: absolute; left: 0; right: 0; top: var(--hud-h); height: 30px; z-index: 14; display: flex; align-items: stretch; background: rgba(7, 10, 15, 0.86); border-bottom: 1px solid rgba(150, 172, 205, 0.12); font-size: 12.5px; pointer-events: none; animation: fw-in 0.9s 0.6s var(--ease) both; }
+.field-wire em { flex: none; display: grid; place-items: center; padding: 0 14px; font-style: normal; font-weight: 800; letter-spacing: 0.22em; color: #fff; background: #c8321f; }
+.fw-view { flex: 1; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 80px), transparent); }
+.fw-track { display: flex; width: max-content; height: 100%; animation: fw-run 60s linear infinite; }
+.fw-run { display: flex; align-items: center; }
+.fw-item { display: flex; align-items: center; gap: 10px; padding: 0 26px; color: #c9d2e0; white-space: nowrap; }
+.fw-item::after { content: ""; width: 4px; height: 4px; margin-left: 42px; border-radius: 50%; background: rgba(210, 169, 90, 0.7); }
+.fw-item b { color: var(--gold, #d2a95a); font-weight: 700; }
+@keyframes fw-run { to { transform: translateX(-50%); } }
+@keyframes fw-in { from { opacity: 0; transform: translateY(-100%); } }
+#screen-game.nation-leaving .field-wire { opacity: 0; transition: opacity 0.4s; }
+@media (prefers-reduced-motion: reduce) { .fw-track { animation: none; } }
 .field-caption { position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%); z-index: 15; text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.1s var(--ease); text-shadow: 0 2px 22px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.8); }
 .field-caption.in { opacity: 1; }
 .field-caption small { display: block; font-size: 12px; letter-spacing: 0.34em; color: #ff9c8c; font-weight: 800; margin-bottom: 10px; }

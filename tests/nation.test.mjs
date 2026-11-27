@@ -85,7 +85,7 @@ test("개요에는 현장에서 알아낼 것을 적지 않는다", () => {
   // 지도에서는 누구나 아는 것만 보인다. 사람 이름, 학교와 학원, 수법은 현장에서 나온다.
   const spoilers = ["도현", "목원", "서로재수", "가람", "안경", "사인펜", "펜", "배수정", "7명", "14번"];
   for (const c of CASE_PINS) {
-    const text = [c.title, c.where, c.when, c.travel, ...c.outline].join(" ");
+    const text = [c.title, c.where, c.when, c.travel, ...c.outline, ...(c.wire || []).flatMap((it) => [it.src, it.text])].join(" ");
     for (const w of spoilers) assert.equal(text.includes(w), false, `${c.id}: 개요에 '${w}'가 있다`);
   }
 });

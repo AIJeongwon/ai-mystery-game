@@ -120,6 +120,7 @@ const SITES = [
     sketch: ["금요일 아침 여덟 시. 수능 다음 날.", "밤사이 메신저에 두 마디가 쌓였다. 「전부 검거」, 그리고 「기적의 재수」."],
     light: { sun: { dir: [0.55, 0.42, 0.72], color: 0xffe2bd, intensity: 3.2 }, sunset: 17.4, sky: 0xcfd9e6, ground: 0x6b6257, ambient: 0.5, exposure: 0.9, lamp: 1.1, skyBg: 0xbcd0e4 },
     map: { labels: [{ text: "방", x: 0, z: 0 }, { text: "옥상", x: -1.5, z: -4.6 }, { text: "계단실", x: 3.9, z: -3.15 }] },
+    fx: { dust: { box: [-2.1, -1.6, 2.1, 1.6], top: 2.2, count: 130 } },
     spots: [
       { id: "rt_laptop", node: "spot_laptop", kind: "doc", label: "노트북", verb: "연다", minutes: 0, probe: "web", instant: true },
       { id: "rt_board", node: "spot_board", kind: "object", label: "벽의 증거판", verb: "본다", minutes: 0, open: "board", instant: true },
@@ -158,6 +159,7 @@ const SITES = [
     sketch: ["학원가 건물 4층. 형광등만 웅웅거린다.", "수능 다음 날, 재수생들은 아무도 나오지 않았다."],
     light: { sun: { dir: [0.8, 0.5, 0.25], color: 0xf3ece0, intensity: 2.4 }, sunset: 17.4, sky: 0xd5dbe0, ground: 0x6b6257, ambient: 0.5, exposure: 0.9, lamp: 1.5, skyBg: 0xc9d0d6 },
     map: { labels: [{ text: "로비", x: 0, z: 2.6 }, { text: "자습실", x: -2.6, z: -6.9 }, { text: "상담실", x: 2.5, z: -0.6 }] },
+    fx: { dust: { box: [-4, -7.4, 4, 3.6], top: 2.4, count: 240 } },
     spots: [
       { id: "ac_exit", node: "spot_academy_exit", kind: "object", label: "승강기", verb: "나선다", minutes: 0, travel: true, instant: true },
       { id: "ac_rank", node: "spot_rank_board", kind: "doc", label: "성적 게시판", minutes: 3, view: { dist: 1.5 },

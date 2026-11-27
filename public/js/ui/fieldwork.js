@@ -8,7 +8,7 @@ import { h, $, toast, confirmDialog } from "./dom.js";
 import { setField, focusCountry, selectCountry, mapState } from "./map.js";
 import { setFieldStep } from "./hud.js";
 import { openNation, closeNation, nationOpen } from "./nation.js";
-import { NATION_MAPS, hasNationMap, HOME_BASE, casesIn, caseCounts } from "../data/cases.js";
+import { NATION_MAPS, hasNationMap, HOME_BASE, CASE_PINS, casesIn, caseCounts } from "../data/cases.js";
 import { COUNTRIES } from "../data/countries.js";
 import { loadSaved, fmtClock } from "../site/state.js";
 import { sfx } from "../audio.js";
@@ -91,6 +91,17 @@ export async function enterNation(id, focus) {
   }
 }
 
+// 세계지도 위쪽으로 흐르는 속보 띠: 사건마다 적어 둔 그날의 소식
+function wire(on) {
+  $(".field-wire")?.remove();
+  const items = on ? CASE_PINS.flatMap((c) => c.wire || []) : [];
+  if (!items.length) return;
+  const run = () => h("div.fw-run", ...items.map((it) => h("span.fw-item", h("b", it.src), it.text)));
+  const track = h("div.fw-track", run(), run()); // 같은 줄을 두 번 이어 붙여 끊김 없이 돈다
+  track.style.animationDuration = `${Math.max(40, items.reduce((n, it) => n + it.src.length + it.text.length, 0) * 0.62)}s`;
+  $("#screen-game").append(h("div.field-wire", h("em", "속보"), h("div.fw-view", track)));
+}
+
 // 처음 들어설 때 지도 위에 잠깐 뜨는 글
 function caption(small, big, sub, ms = 5200) {
   $(".field-caption")?.remove();
@@ -119,6 +130,7 @@ export function startFieldwork(isNew) {
     });
   }
   hideCaption?.();
+  wire(field);
   if (!field) return setField(null);
   syncWorld();
   setFieldStep("world");

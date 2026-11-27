@@ -150,8 +150,9 @@ export function openTravel({ root, def, st }) {
     return { p, g, path, tag, on };
   });
 
+  const clockEl = el("span.tv-clock", fmtClock(st.minute));
   const sheet = el("div.tv-sheet",
-    el("div.tv-head", el("h2", "어디로 가나"), el("span.tv-clock", fmtClock(st.minute))),
+    el("div.tv-head", el("h2", "어디로 가나"), clockEl),
     art,
     el("div.tv-foot", info,
       // 본 게임의 지도로 나간다 (세계지도 → 국가 지도 → 사건 → 현장의 거꾸로). 현장의 진행은 저장돼 있다.
@@ -170,17 +171,34 @@ export function openTravel({ root, def, st }) {
       done(pick);
     }, pick ? 80 : 240);
   }
-  // 고른다: 연필이 길을 따라 긋고, 그동안 화면이 어두워질 채비를 한다
+  // 고른다: 연필이 길을 따라 긋고, 그 끝을 따라 표시가 움직이며 시계가 도착할 시각까지 흐른다
   function go(id) {
     const e = entries.find((x) => x.p.id === id);
     if (!e || e.p.here || going || closed) return false;
     e.on();
     going = true;
     sheet.classList.add("going");
-    e.path?.classList.add("drawn");
     e.g.classList.add("picked");
     sfx.pencil?.(0.7);
-    setTimeout(() => close(id), 820);
+    const dur = !e.path || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 1500 + Math.min(700, e.p.minutes * 12);
+    if (e.path && dur) {
+      const len = e.path.getTotalLength(), from = st.minute, t0 = performance.now();
+      const runner = svg("g", { class: "tv-runner" });
+      runner.append(svg("circle", { r: 11, class: "tv-runner-ring" }), svg("circle", { r: 5.2, class: "tv-runner-dot" }));
+      routes.append(runner);
+      e.path.classList.add("run");
+      clockEl.classList.add("run");
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / dur), k = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+        const pt = e.path.getPointAtLength(len * k);
+        e.path.style.strokeDashoffset = String(100 * (1 - k));
+        runner.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+        clockEl.textContent = fmtClock(Math.round(from + e.p.minutes * k));
+        if (u < 1 && !closed) requestAnimationFrame(step);
+      };
+      step(t0);
+    } else e.path?.classList.add("drawn");
+    setTimeout(() => close(id), dur ? dur + 420 : 820);
     return true;
   }
   function onKey(e) {
