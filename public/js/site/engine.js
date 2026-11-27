@@ -22,6 +22,8 @@ import { openWeb } from "./probe-web.js";
 import { openLedger } from "./probe-ledger.js";
 import { openFlow } from "./probe-flow.js";
 import { openAnswers } from "./probe-answers.js";
+import { openBlink } from "./probe-blink.js";
+import { openStill } from "./probe-still.js";
 import { openTravel } from "./travel.js";
 import { loadPhotos, savePhotos, clearPhotos, shrink } from "./photos.js";
 import { sfx } from "./sfx.js";
@@ -31,7 +33,7 @@ const EYE = 1.6, WALK = 2.1, RUN = 3.4, REACH = 1.6, PITCH_MAX = 1.48;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const PROBES = { web: openWeb, ledger: openLedger, flow: openFlow, answers: openAnswers };
+const PROBES = { web: openWeb, ledger: openLedger, flow: openFlow, answers: openAnswers, blink: openBlink, still: openStill };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function loadModel(loader, def, opts) {
@@ -60,7 +62,8 @@ export async function createSite(root, def, opts = {}) {
   st.visits[def.id] = (st.visits[def.id] || 0) + 1;
   const arrived = st.arrived || null;
   delete st.arrived;
-  const spawnName = (saved && def.arrive) || def.start.spawn;
+  const spawnName = st.spawnAt || (saved && def.arrive) || def.start.spawn; // 계단으로 온 곳에서는 계단 앞에 선다
+  delete st.spawnAt;
   const canvas = document.createElement("canvas");
   canvas.className = "s-canvas";
   root.append(canvas);
@@ -146,24 +149,47 @@ export async function createSite(root, def, opts = {}) {
     sun.shadow.camera.updateProjectionMatrix();
   }
 
-  // 눈에 보이지 않는 빛 (휴대폰 화면에서만 보인다: 레이어 1)
-  let irSprite = null;
-  if (nodes.fx_ir_point) {
+  // 눈에 보이지 않는 빛 (휴대폰 화면이나 렌즈 너머에서만 보인다: 레이어 1)
+  // def.ir: { node, when, size, ring } — 없으면 예전처럼 fx_ir_point를 쓴다
+  const IR = def.ir || (nodes.fx_ir_point ? { node: "fx_ir_point", legacy: true } : null);
+  const glow = (stops, ring = false) => {
     const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const g = c.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.25, "rgba(200,130,255,0.9)");
-    grad.addColorStop(1, "rgba(120,40,255,0)");
+    c.width = c.height = 128;
+    const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, color] of stops) grad.addColorStop(at, color);
     g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
-    irSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, toneMapped: false }));
-    irSprite.position.copy(wpos("fx_ir_point"));
-    irSprite.scale.setScalar(0.11);
+    g.fillRect(0, 0, 128, 128);
+    if (ring) {
+      // 렌즈 둘레에 빙 둘러 박힌 작은 등들
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, x = 64 + Math.cos(a) * 30, y = 64 + Math.sin(a) * 30, dot = g.createRadialGradient(x, y, 0, x, y, 9);
+        dot.addColorStop(0, "rgba(255,245,235,1)");
+        dot.addColorStop(0.4, "rgba(255,70,50,0.9)");
+        dot.addColorStop(1, "rgba(255,40,30,0)");
+        g.fillStyle = dot;
+        g.fillRect(x - 9, y - 9, 18, 18);
+      }
+    }
+    return new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, toneMapped: false }));
+  };
+  const solid = (sp) => ((sp.material.depthTest = true), (sp.material.depthWrite = false), sp); // 벽 너머로는 비치지 않는다
+  let irSprite = null, glint = null;
+  let irPulse = null, cineIr = false; // 재현 장면: 답 번호만큼 깜빡인다 (glint가 있으면 등 대신 비친 빛이 깜빡인다)
+  if (IR && nodes[IR.node]) {
+    irSprite = IR.legacy ? glow([[0, "rgba(255,255,255,1)"], [0.25, "rgba(200,130,255,0.9)"], [1, "rgba(120,40,255,0)"]])
+      : IR.ring ? glow([[0, "rgba(255,60,40,0.0)"], [0.3, "rgba(255,60,40,0.28)"], [0.62, "rgba(255,50,30,0.2)"], [1, "rgba(255,40,30,0)"]], true)
+        : glow([[0, "rgba(255,250,240,1)"], [0.22, "rgba(255,70,50,0.95)"], [1, "rgba(255,40,30,0)"]]);
+    if (!IR.legacy) solid(irSprite);
+    irSprite.position.copy(wpos(IR.node));
+    irSprite.scale.setScalar(IR.size ?? 0.11);
     irSprite.layers.set(1);
     scene.add(irSprite);
   }
-  const irOn = () => irSprite && !st.flags.device_gone && !st.flags.card_pulled;
+  const irOn = () => Boolean(irSprite) && (IR.legacy ? !st.flags.device_gone && !st.flags.card_pulled : lockOpen(IR.when, st));
+  const pulseOn = (t) => {
+    const P0 = 0.62, cycle = irPulse.n * P0 + 1.5, ph = t % cycle;
+    return ph < irPulse.n * P0 && ph % P0 < P0 * 0.5;
+  };
 
   // ── 인물 ──
   const npcs = [];
@@ -350,11 +376,13 @@ export async function createSite(root, def, opts = {}) {
   const keys = new Set();
   const mouse = { x: 0, y: 0, inside: false };
   const ladderEye = () => wpos("view_ladder_top");
+  let perch = null; // 앉아 있는 자리 { view, flag, look, label, leave }
+  let cineDrift = 0;
 
   // ── 시선 ──
   // 화면을 한 번 누르면 마우스가 화면에 잡히고, 그 뒤로는 마우스를 움직이는 대로 시선이 돈다.
   // 수첩이나 대화처럼 손끝이 필요한 화면에서는 마우스를 놓아 주고, 걷는 화면으로 돌아오면 다시 잡는다.
-  const LOOK = new Set(["walk", "ladder"]);
+  const LOOK = new Set(["walk", "ladder", "perch"]);
   const HANDS = new Set(["inspect", "talk", "book", "board", "probe", "travel"]);
   const LOOK_SENS = 0.0021, LOOK_JUMP = 160;
   // 브라우저가 마우스를 잡게 해 주지 않는 곳(앱에 끼워 넣은 창 따위)에서는 잡지 않은 채로 따라간다:
@@ -409,6 +437,9 @@ export async function createSite(root, def, opts = {}) {
     else if (mode === "ladder") {
       const e = ladderEye();
       Object.assign(V, { x: e.x, y: e.y, z: e.z, yaw: P.yaw, pitch: P.pitch });
+    } else if (mode === "perch") {
+      const e = wpos(perch.view);
+      Object.assign(V, { x: e.x, y: e.y, z: e.z, yaw: P.yaw, pitch: P.pitch });
     }
   };
   const tweenTo = (to, dur = 0.6) => new Promise((resolve) => {
@@ -449,10 +480,11 @@ export async function createSite(root, def, opts = {}) {
     }
     for (const d of runDeadlines(def, st)) if (d.note) hud.toast(d.note, "warn", 6000);
     const q = currentQuestion(def, st);
-    hud.setQuestion(q, questionProgress(q, st));
+    hud.setQuestion(q, questionProgress(q, st), def.wording?.now);
     hud.setClock(fmtClock(st.minute), spent);
     const items = st.items.map((id) => def.items[id]).filter((it) => it?.tool);
-    hud.setBelt(items, tool, st.holding ? "사다리" : null, { book: bookUnseen(def, st).total, board: boardUnseen(st), nudge: Boolean(q?.board) });
+    const extra = [def.probes?.some((p) => p.carry) ? { k: "laptop", key: "N", title: "노트북" } : null, contactsOpen().length ? { k: "contacts", key: "C", title: "연락처" } : null].filter(Boolean);
+    hud.setBelt(items, tool, st.holding ? "사다리" : null, { book: bookUnseen(def, st).total, board: boardUnseen(st), nudge: Boolean(q?.board), extra });
     saveSite(st);
   }
   // 지금 화면을 사진으로 남긴다. 말(진술)과 추론은 찍을 것이 없다.
@@ -554,7 +586,7 @@ export async function createSite(root, def, opts = {}) {
   // ── 살펴보기 ──
   function focusPose(spot) {
     const S = spot.pos, v = spot.view || {};
-    if (v.stay || spot.far || mode === "ladder") return lookAngles(V, S);
+    if (v.stay || spot.far || mode === "ladder" || mode === "perch") return lookAngles(V, S);
     let dx = P.x - S.x, dz = P.z - S.z;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d;
@@ -564,8 +596,9 @@ export async function createSite(root, def, opts = {}) {
     const from = { x: S.x + dx * dist, y, z: S.z + dz * dist };
     return { ...from, ...lookAngles(from, S) };
   }
+  let quietUntil = 0; // 장면이 막 끝난 참에는, 자막을 넘기던 E가 눈앞의 것을 건드리지 않게 한다
   async function interact(spot, how = {}) {
-    if (busy || !spot) return;
+    if (busy || !spot || performance.now() < quietUntil) return;
     const then = await interactNow(spot, how);
     if (typeof then === "function") await then(); // 살펴본 것이 다른 화면을 연다 (노트북, 벽의 판, 지도)
   }
@@ -578,7 +611,12 @@ export async function createSite(root, def, opts = {}) {
     try {
       if (spot.kind === "npc") return await talk(spot.npc);
       if (status === "locked") return await hud.caption([spot.lockText]);
-      if (spot.kind === "scan" && !how.scanned) return await hud.caption(spot.idle || ["맨눈으로는 아무것도 보이지 않는다."]);
+      if (spot.kind === "scan" && !how.scanned) {
+        // 이미 도구로 본 것은 본 대로 다시 읽고, 맞는 도구를 들고 있으면 가운데에 맞추라고만 한다
+        if (st.seen[spot.id] && spot.text) return await hud.caption([].concat(spot.text));
+        if (tool && (spot.tool === tool || spot.tools?.includes(tool))) return await hud.caption(["화면 가운데에 맞추고 잠시 기다린다."]);
+        return await hud.caption(spot.idle || ["맨눈으로는 아무것도 보이지 않는다."]);
+      }
       if (mode === "walk" && !spot.far && Math.hypot(spot.pos.x - P.x, spot.pos.z - P.z) > (spot.reach ?? REACH)) {
         const ok = await walkTo(spot.pos.x, spot.pos.z, (spot.reach ?? REACH) * 0.8);
         if (!ok && Math.hypot(spot.pos.x - P.x, spot.pos.z - P.z) > (spot.reach ?? REACH) + 0.6) return;
@@ -599,12 +637,23 @@ export async function createSite(root, def, opts = {}) {
       announce(fresh, zoom);
       bark(spot.bark);
       if (spot.inspect) await inspect(spot.inspect);
+      if (spot.pick) await pickAt(spot);
       if (spot.climb) {
         setMode("cine");
         await hud.fade(true, 260);
         const e = ladderEye(), t = wpos("spot_tile24") || spot.pos;
         Object.assign(P, lookAngles(e, t));
         setMode("ladder");
+        syncView();
+        await hud.fade(false, 320);
+      } else if (spot.perch) {
+        // 그 자리에 앉아 본다: 걷지 못하고, 둘러보기만 한다
+        setMode("cine");
+        await hud.fade(true, 260);
+        perch = spot.perch;
+        apply(st, { flags: [perch.flag] });
+        Object.assign(P, lookAngles(wpos(perch.view), wpos(perch.look) || spot.pos));
+        setMode("perch");
         syncView();
         await hud.fade(false, 320);
       } else if (spot.descend) {
@@ -616,7 +665,7 @@ export async function createSite(root, def, opts = {}) {
         await hud.fade(false, 300);
       } else if (!spot.instant && !spot.inspect) {
         setMode(back);
-        const home = back === "ladder" ? { ...ladderEye(), yaw: P.yaw, pitch: P.pitch } : { x: P.x, y: EYE, z: P.z, yaw: P.yaw, pitch: P.pitch };
+        const home = back === "ladder" ? { ...ladderEye(), yaw: P.yaw, pitch: P.pitch } : back === "perch" ? { x: wpos(perch.view).x, y: wpos(perch.view).y, z: wpos(perch.view).z, yaw: P.yaw, pitch: P.pitch } : { x: P.x, y: EYE, z: P.z, yaw: P.yaw, pitch: P.pitch };
         setMode("focus");
         await tweenTo({ x: home.x, y: home.y, z: home.z, yaw: home.yaw, pitch: home.pitch }, 0.45);
         setMode(back);
@@ -633,6 +682,8 @@ export async function createSite(root, def, opts = {}) {
       if (spot.open) return () => openOverlay(spot.open);
       if (spot.travel) return () => openMap();
       if (spot.goto) return () => depart(spot.goto.site, spot.goto);
+      if (spot.contacts) return () => openContacts();
+      if (spot.cine) return () => playCine(spot.cine);
     } finally {
       busy = false;
     }
@@ -648,9 +699,46 @@ export async function createSite(root, def, opts = {}) {
   });
   const anims = [];
 
+  // 한 자리에서 몇 가지를 놓아 본다 (감독관을 세 자리에 세워 본다). 고른 것에 따라 보이는 것이 바뀌고, 맞는 것만 카드가 된다.
+  async function pickAt(spot) {
+    const K = spot.pick;
+    handsFree++;
+    syncLock();
+    const o = await choose(root, { prompt: K.prompt, options: [...K.options, { id: null, label: "그만둔다", sub: "" }] });
+    handsFree--;
+    syncLock();
+    if (!o.id) return;
+    const fresh = apply(st, { show: o.show, hide: o.hide, ...(o.gives || {}) });
+    applyNodes();
+    const t = wpos(K.lookAt);
+    if (t) {
+      const a = lookAngles(V, t);
+      await tweenTo(a, 0.9);
+      Object.assign(P, a);
+    }
+    if (o.text?.length) await hud.caption(o.text);
+    announce(fresh, 1.3);
+  }
+  async function leavePerch() {
+    if (busy || !perch) return;
+    busy = true;
+    setMode("cine");
+    await hud.fade(true, 220);
+    apply(st, { unflag: [perch.flag], ...(perch.leave || {}) });
+    applyNodes();
+    perch = null;
+    P.pitch = 0;
+    setMode("walk");
+    syncView();
+    refresh();
+    await hud.fade(false, 300);
+    busy = false;
+  }
+
   async function runTriggers() {
+    let leave = null;
     for (const tr of def.triggers || []) {
-      if (st.flags[`trig_${tr.id}`] || !lockOpen(tr.when, st)) continue;
+      if (st.flags[`trig_${tr.id}`] || !lockOpen(tr.when, st) || (tr.site && tr.site !== def.id)) continue;
       st.flags[`trig_${tr.id}`] = true;
       const back = mode;
       setMode("cine");
@@ -665,7 +753,83 @@ export async function createSite(root, def, opts = {}) {
       apply(st, tr.effect);
       setMode(back);
       refresh();
+      if (tr.cine) await playCine(tr.cine);
+      if (tr.goto && tr.goto.unless !== def.id) leave = tr.goto; // 일이 다른 곳에서 이어진다
     }
+    if (leave) await depart(leave.site, leave);
+  }
+
+  // ── 재현 장면 ──
+  // def.cines[id]: { show, hide, hideNpcs, steps:[{ at, look, filter:"cctv"|"lens", clock, caption, blink, glint, fade:"in"|"out", card }], effect }
+  // 자리는 glb의 이름으로 적는다. 장면이 끝나면 방은 원래대로 돌아오고 effect가 일어난다.
+  async function playCine(id) {
+    const C = def.cines?.[id];
+    if (!C) return;
+    const wasBusy = busy, back = perch ? "perch" : mode === "ladder" ? "ladder" : "walk";
+    busy = true;
+    walk?.resolve(false);
+    walk = null;
+    keys.clear();
+    hud.setPrompt("", null);
+    if (tool) setTool(tool);
+    setMode("cine");
+    await hud.fade(true, 600);
+    hud.setScene(true);
+    for (const n of C.show || []) if (nodes[n]) nodes[n].visible = true;
+    for (const n of C.hide || []) if (nodes[n]) nodes[n].visible = false;
+    if (C.hideNpcs) for (const npc of npcs) npc.root.visible = false;
+    cineIr = true;
+    let first = true;
+    for (const step of C.steps) {
+      const e = wpos(step.at), t = wpos(step.look);
+      if (e && t) Object.assign(V, { x: e.x, y: e.y, z: e.z, ...lookAngles(e, t) });
+      cineDrift = e ? (first ? 0.012 : -0.008) : 0;
+      const see = step.filter === "cctv" || step.filter === "lens";
+      if (see) camera.layers.enable(1);
+      else camera.layers.disable(1);
+      hud.setFx(step.filter || null, step.clock || null);
+      irPulse = step.blink ? { n: step.blink, t: 0, mute: Boolean(step.glint) } : null;
+      if (irSprite) irSprite.scale.setScalar((IR.size ?? 0.11) * (step.blink ? step.blinkSize ?? 2.4 : 1)); // 장면에서는 멀리서도 세어지게 키운다
+      if (step.glint && wpos(step.glint)) {
+        glint ||= glow([[0, "rgba(255,255,255,0.95)"], [0.35, "rgba(255,240,230,0.5)"], [1, "rgba(255,230,220,0)"]]);
+        glint.position.copy(wpos(step.glint));
+        glint.scale.setScalar(step.glintSize ?? 1.1);
+        glint.layers.set(1);
+        scene.add(glint);
+      } else if (glint) scene.remove(glint);
+      if (step.fade !== "out") await hud.fade(false, first ? 900 : 260);
+      first = false;
+      if (step.caption) await hud.caption(step.caption);
+      irPulse = null;
+      await hud.fade(true, step.fade === "out" ? 1100 : 220);
+      if (step.card) {
+        hud.setFx(null, null);
+        const card = el("div.s-titlecard.end", step.card.map((l, i, all) => el(i === all.length - 1 && all.length > 1 ? "p" : "h1", l)));
+        root.append(card);
+        await Promise.race([sleep(9000), new Promise((r) => setTimeout(() => window.addEventListener("keydown", r, { once: true }), 1500)), new Promise((r) => setTimeout(() => card.addEventListener("pointerdown", r, { once: true }), 1500))]);
+        card.classList.add("out");
+        await sleep(600);
+        card.remove();
+      }
+    }
+    // 방을 원래대로
+    cineIr = false;
+    irPulse = null;
+    cineDrift = 0;
+    if (glint) scene.remove(glint);
+    camera.layers.disable(1);
+    hud.setFx(null, null);
+    hud.setScene(false);
+    if (irSprite) irSprite.scale.setScalar(IR.size ?? 0.11);
+    apply(st, C.effect || {});
+    applyNodes();
+    if (C.hideNpcs) for (const npc of npcs) npc.root.visible = true;
+    setMode(back);
+    syncView();
+    refresh();
+    await hud.fade(false, 700);
+    quietUntil = performance.now() + 1500;
+    busy = wasBusy;
   }
 
   async function inspect(id, fromInventory = false) {
@@ -716,6 +880,37 @@ export async function createSite(root, def, opts = {}) {
     await runTriggers();
   }
 
+  // ── 전화로만 만나는 사람들 ──
+  // def.contacts: [{ npc, when }] — 3D 공간에 서 있지 않은 인물과 같은 대화 화면으로 말한다
+  const contactsOpen = () => (def.contacts || []).map((c) => ({ ...c, who: (def.cast || []).find((n) => n.id === c.npc) })).filter((c) => c.who && lockOpen(c.when, st) && lockOpen(c.who.when, st));
+  async function openContacts() {
+    const list = contactsOpen();
+    if (busy || !LOOK.has(mode) || !list.length) return;
+    busy = true;
+    handsFree++;
+    syncLock();
+    const back = mode, before = st.minute;
+    try {
+      const pick = await choose(root, { prompt: "누구에게 전화할까", options: [...list.map((c) => ({ id: c.who.id, label: c.who.name, sub: c.who.role })), { id: null, label: "그만둔다", sub: "" }] });
+      const who = list.find((c) => c.who.id === pick.id)?.who;
+      if (who) {
+        setMode("talk");
+        await openTalk({ root, def, st, npc: who, hud, onGain: (effect) => {
+          const fresh = apply(st, effect);
+          announce(fresh);
+          refresh();
+        } });
+        setMode(back);
+        refresh(st.minute - before);
+      }
+    } finally {
+      busy = false;
+      handsFree--;
+      syncLock();
+    }
+    await runTriggers();
+  }
+
   // ── 수첩과 증거판 ──
   // 펼친 동안은 걷지 못하고, 시계는 멈춘다(추리를 틀리거나 곰곰이 따져 볼 때만 흐른다).
   const mapData = () => ({
@@ -723,11 +918,11 @@ export async function createSite(root, def, opts = {}) {
     boxes: boxes.filter((b) => !b.name.startsWith("npc_") && !nav.off.has(b.name)),
     labels: def.map?.labels || [],
     spots: spots.filter((sp) => sp.kind !== "npc" && !sp.instant).map((sp) => ({ id: sp.id, label: sp.label, x: sp.pos.x, y: sp.pos.y, z: sp.pos.z, status: spotStatus(sp, st) })).filter((sp) => sp.status === "open" || sp.status === "done"),
-    me: { x: P.x, z: P.z, yaw: P.yaw, note: mode === "ladder" || st.flags.on_ladder ? "사다리 위" : "" },
+    me: perch ? { x: wpos(perch.view).x, z: wpos(perch.view).z, yaw: P.yaw, note: perch.label || "" } : { x: P.x, z: P.z, yaw: P.yaw, note: mode === "ladder" || st.flags.on_ladder ? "사다리 위" : "" },
     npcs: npcs.map((n) => ({ name: n.def.name, x: n.root.position.x, z: n.root.position.z })),
   });
   async function openOverlay(kind, tab) {
-    if (busy || !(mode === "walk" || mode === "ladder")) return;
+    if (busy || !LOOK.has(mode)) return;
     busy = true;
     const back = mode, before = st.minute;
     walk?.resolve(false);
@@ -757,7 +952,8 @@ export async function createSite(root, def, opts = {}) {
       busy = false;
     }
   }
-  hud.onBelt = (k) => openOverlay(k);
+  hud.onBelt = (k) => (k === "laptop" ? openCarried() : k === "contacts" ? openContacts() : openOverlay(k));
+  const openCarried = () => openProbe(def.probes?.find((p) => p.carry)?.id);
 
   // ── 기록을 읽는 화면 (노트북) ──
   async function openProbe(id) {
@@ -817,6 +1013,7 @@ export async function createSite(root, def, opts = {}) {
     busy = true;
     setMode("cine");
     if (how.place) site = travelTo(def, st, how.place)?.site;
+    if (how.spawn) st.spawnAt = how.spawn;
     if (!site) {
       setMode("walk");
       busy = false;
@@ -844,6 +1041,10 @@ export async function createSite(root, def, opts = {}) {
     tool = tool === name ? null : name;
     scan = 0;
     hud.setTool(tool, tool === "pen" ? { digit: "E" } : {});
+    if (tool === "lens" && !st.flags.hint_lens) {
+      st.flags.hint_lens = true;
+      hud.toast("유리판 가운데의 렌즈 너머로 본다. 보려는 것을 화면 가운데에 맞춘다.", "note", 5200);
+    }
     refresh();
   }
   function updateTools(dt) {
@@ -863,7 +1064,7 @@ export async function createSite(root, def, opts = {}) {
         interact(target, { scanned: true });
       }
     } else scan = Math.max(0, scan - dt * 2);
-    if (tool === "phone") hud.setTool("phone", { progress: scan, found: aimed });
+    if (tool === "phone" || tool === "lens") hud.setTool(tool, { progress: scan, found: aimed });
     else if (tool === "pen") hud.setTool("pen", { digit: aimed ? "4" : "E" });
   }
 
@@ -873,7 +1074,7 @@ export async function createSite(root, def, opts = {}) {
     const eye = eyePos(), fwd = forward();
     const shown = new Map();
     let best = null, bestScore = Infinity;
-    const active = !busy && (mode === "walk" || mode === "ladder");
+    const active = !busy && LOOK.has(mode);
     for (const s of spots) {
       const status = spotStatus(s, st);
       if (status === "hidden" || !active) continue;
@@ -881,6 +1082,7 @@ export async function createSite(root, def, opts = {}) {
       const dist = eye.distanceTo(s.pos);
       if (dist > (s.radius ?? 2.6)) continue;
       if (mode === "ladder" && !s.far && s.kind !== "npc" && !(s.showIf?.flags || []).includes("on_ladder")) continue;
+      if (mode === "perch" && !s.far) continue; // 앉은 자리에서는 눈으로 닿는 것만
       const key = s.node || s.id;
       const cur = shown.get(key);
       if (!cur || (cur.status === "done" && status !== "done")) shown.set(key, { s, status, dist });
@@ -914,11 +1116,12 @@ export async function createSite(root, def, opts = {}) {
     if (focused) {
       focused.marker.update(0, eye.distanceTo(focused.pos), true);
       const first = !st.seen[focused.id];
-      const scanHint = focused.kind === "scan" && !tool ? "F: 휴대폰 카메라" : null;
+      const scanHint = focused.kind === "scan" && !tool ? (focused.tool === "lens" ? (st.items.includes("lens") ? "F: 견본 렌즈" : null) : "F: 휴대폰 카메라") : null;
       hud.setPrompt(`${focused.id}:${first}:${tool}`, hud.promptParts("E", focused.verb || "살펴본다", focused.label, scanHint || (first && focused.minutes ? `${focused.minutes}분` : null)));
     } else if (mode === "ladder" && active) hud.setPrompt("ladder", hud.promptParts("Esc", "내려온다", "사다리"));
+    else if (mode === "perch" && active) hud.setPrompt("perch", hud.promptParts("Esc", "일어선다", perch.label || "자리"));
     else hud.setPrompt("", null);
-    hud.setDot(focused ? "on" : mode === "walk" || mode === "ladder" ? "" : "off");
+    hud.setDot(focused ? "on" : LOOK.has(mode) ? "" : "off");
   }
 
   // ── 입력 ──
@@ -935,9 +1138,13 @@ export async function createSite(root, def, opts = {}) {
     } else if (e.code === "Escape") {
       if (follow && !busy && LOOK.has(mode)) releaseLook(); // 잡힌 마우스는 브라우저가 Esc로 놓아 준다. 따라가는 중이면 여기서 놓는다
       else if (mode === "ladder" && !busy) interact(spots.find((s) => s.descend));
+      else if (mode === "perch" && !busy) leavePerch();
       else if (tool) setTool(tool);
     } else if (busy) return;
     else if (e.code === "KeyF" && st.items.includes("phone")) setTool("phone");
+    else if (e.code === "KeyF" && toolFor("F")) setTool(toolFor("F").tool);
+    else if (e.code === "KeyN" && mode === "walk" && def.probes?.some((p) => p.carry)) openCarried();
+    else if (e.code === "KeyC" && def.contacts) openContacts();
     else if (e.code === "KeyG" && st.items.includes("pen")) setTool("pen");
     else if (e.code === "KeyI") openInventory();
     else if (e.code === "Tab") openOverlay("book");
@@ -945,6 +1152,7 @@ export async function createSite(root, def, opts = {}) {
     else if (e.code === "KeyH") openOverlay("book", "keys");
     else if (e.code === "KeyL") looking() ? releaseLook() : grabLook();
   };
+  const toolFor = (key) => st.items.map((id) => def.items[id]).find((it) => it?.tool && it.key === key) || null;
   async function openInventory() {
     const list = st.items.map((id) => def.items[id]).filter((it) => it?.inspect);
     if (!list.length || busy) return;
@@ -1054,6 +1262,7 @@ export async function createSite(root, def, opts = {}) {
         done();
       }
     } else syncView();
+    if (mode === "cine" && cineDrift) V.yaw += cineDrift * dt;
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
     camera.position.set(V.x, V.y, V.z);
     camera.rotation.set(V.pitch, V.yaw, 0);
@@ -1070,19 +1279,23 @@ export async function createSite(root, def, opts = {}) {
     updateLight(dt);
     fx.update(dt, lightNow.sky < 0 ? 1 : lightNow.sky);
     if (irSprite) {
-      irSprite.visible = irOn();
-      irSprite.material.opacity = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 260));
+      if (irPulse) irPulse.t += dt;
+      const lit = irPulse ? pulseOn(irPulse.t) : true;
+      irSprite.visible = cineIr ? Boolean(irPulse) && !irPulse.mute && lit : irOn();
+      irSprite.material.opacity = irPulse ? 1 : IR.legacy ? 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 260)) : 0.82 + 0.18 * Math.sin(performance.now() / 420);
+      if (glint?.parent) glint.visible = Boolean(irPulse) && lit;
     }
     if (mode !== "inspect" && mode !== "board") { // 증거판은 화면을 다 덮는다
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
       renderer.render(scene, camera);
-      const rect = tool === "phone" ? hud.phoneRect() : null;
+      const rect = tool === "phone" || tool === "lens" ? hud.toolRect() : null;
       if (rect && rect.width > 4) {
         const c = canvas.getBoundingClientRect();
         const x = rect.left - c.left, y = c.bottom - rect.bottom;
         phoneCam.position.copy(camera.position);
         phoneCam.rotation.copy(camera.rotation);
+        phoneCam.fov = tool === "lens" ? 30 : 34;
         phoneCam.aspect = rect.width / rect.height;
         phoneCam.updateProjectionMatrix();
         renderer.setScissorTest(true);
@@ -1182,6 +1395,7 @@ export async function createSite(root, def, opts = {}) {
   if (st.flags.on_ladder) setMode("ladder");
   else setMode("walk");
   if (st.flags.on_ladder) Object.assign(P, lookAngles(ladderEye(), wpos("spot_tile24")));
+  for (const s of def.spots) if (s.perch) apply(st, { unflag: [s.perch.flag], ...(s.perch.leave || {}) }); // 다시 들어서면 서 있다
   syncView();
   refresh();
   try {
@@ -1194,7 +1408,8 @@ export async function createSite(root, def, opts = {}) {
   // 처음 들어선 곳에서는 현장 스케치가, 옮겨 온 곳에서는 도착한 시각이 흐른다
   // 도착 연출: 위아래로 검은 띠가 내려오고 곳과 시각이 뜬다. 화면은 좁게 잡았다가 천천히 물러나며 제자리를 찾는다.
   // 처음 들어선 곳에서는 현장 스케치까지 흐르고, 다시 온 곳에서는 짧게 지나간다. 무엇이든 누르면 걷힌다.
-  if (arrived || (firstVisit && def.sketch)) {
+  const cineDue = (def.triggers || []).some((tr) => tr.cine && tr.site === def.id && !st.flags[`trig_${tr.id}`] && lockOpen(tr.when, st)); // 들어서자마자 장면이 이어진다
+  if (!cineDue && (arrived || (firstVisit && def.sketch))) {
     const long = Boolean(firstVisit && def.sketch), dur = long ? 6.6 : 3.6, fov0 = camera.fov;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const end = hud.arrive({ place: def.place, title: def.title, clock: fmtClock(st.minute), lines: long ? def.sketch : [] });
@@ -1239,6 +1454,7 @@ export async function createSite(root, def, opts = {}) {
     book: (tab) => openOverlay("book", tab),
     board: () => openOverlay("board"),
     probe: openProbe, travel: openMap, go: (place) => depart(null, { place }),
+    contacts: openContacts, cine: playCine, stand: leavePerch, perch: () => perch,
     npcs: () => npcs.map((n) => ({ id: n.def.id, here: n.root.visible })),
     overlay: () => overlay,
     photos, map: mapData,

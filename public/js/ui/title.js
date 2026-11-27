@@ -94,7 +94,7 @@ function openNewGame(hasOld) {
     body: h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
       h("div.field", h("label", "당신의 이름"), name),
       h("div.field", h("label", "당신이 세운 매체의 이름"), outlet),
-      h("label.row", { title: "세계 시뮬레이션과 옛 제1장으로 시작한다. 프롤로그 「시험 전」은 열리지 않는다.", style: { fontSize: "13px", color: "var(--text-2)", cursor: "pointer" } }, skip, "사건 없이 매체 경영부터 시작한다 (예전 방식)"),
+      h("label.row", { title: "세계 시뮬레이션과 옛 제1장으로 시작한다. 3D 사건 「부정행위」는 열리지 않는다.", style: { fontSize: "13px", color: "var(--text-2)", cursor: "pointer" } }, skip, "사건 없이 매체 경영부터 시작한다 (예전 방식)"),
       hasOld ? h("div.red", { style: { fontSize: "12.5px" } }, "새로 시작하면 기존 저장이 덮어씌워진다.") : null),
     buttons: [
       { label: "취소", ghost: true },

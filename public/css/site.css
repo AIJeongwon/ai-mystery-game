@@ -143,6 +143,15 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-phone-ring { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.55);
   background: conic-gradient(rgba(200, 120, 255, 0.95) calc(var(--p, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 22px, #000 23px); mask: radial-gradient(circle, transparent 22px, #000 23px); }
 .s-tool.phone.found .s-phone-bar::after { content: "· 무언가 깜빡인다"; color: #e2b8ff; }
+/* 견본 렌즈: 유리판 가운데의 렌즈 한 알. 그 너머로만 근적외선이 보인다 */
+.s-tool.lens { position: absolute; left: 50%; top: 50%; width: min(38vh, 380px); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.s-lens { position: absolute; inset: 0; border-radius: 18px; background: linear-gradient(135deg, rgba(210, 225, 235, 0.1), rgba(160, 185, 200, 0.04)); box-shadow: inset 0 0 0 1.5px rgba(225, 238, 245, 0.34), inset 0 0 26px rgba(200, 225, 240, 0.1), 0 24px 50px rgba(0, 0, 0, 0.45); }
+.s-lens-view { position: absolute; inset: 9%; border-radius: 50%; box-shadow: 0 0 0 5px rgba(20, 22, 26, 0.92), 0 0 0 6.5px rgba(150, 160, 170, 0.5), inset 0 0 44px rgba(120, 20, 10, 0.5); background: radial-gradient(circle, rgba(120, 30, 20, 0.1), rgba(60, 8, 4, 0.3)); }
+.s-lens small { position: absolute; left: 12px; bottom: 8px; font: 600 9.5px/1 ui-monospace, Consolas, monospace; letter-spacing: 0.14em; color: rgba(235, 242, 246, 0.6); }
+.s-lens-ring { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5);
+  background: conic-gradient(rgba(255, 110, 80, 0.95) calc(var(--p, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 22px, #000 23px); mask: radial-gradient(circle, transparent 22px, #000 23px); }
+.s-tool.lens .s-phone-bar { left: 0; top: -24px; white-space: nowrap; }
+.s-tool.lens.found .s-phone-bar::after { content: "· 붉은 빛이 보인다"; color: #ffb9a8; }
 .s-tool.pen { position: absolute; right: 26px; bottom: 60px; }
 .s-pen { display: grid; justify-items: center; gap: 6px; }
 .s-pen small { font-size: 11px; color: var(--text-2); text-shadow: 0 1px 4px #000; }
@@ -221,3 +230,19 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-hud[data-mode="focus"] .s-prompt, .s-hud[data-mode="focus"] .s-dot { display: none; }
 .s-hud[data-mode="inspect"] .s-top { opacity: 0.75; }
 .s-hud[data-mode="inspect"] .s-caption { bottom: 15%; }
+
+/* ── 재현 장면의 화면 효과 ── */
+.s-fx { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.s-fx-clock { position: absolute; left: 34px; top: 30px; font: 600 15px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.08em; color: #f2f2f2; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity 0.3s; }
+.s-fx-clock.on { opacity: 1; }
+/* 방범 카메라: 흑백, 줄무늬, 구석이 어둡다 */
+[data-fx="cctv"] canvas.s-canvas, [data-fx="cctv"] > canvas { filter: grayscale(1) contrast(1.25) brightness(1.08); }
+[data-fx="cctv"] .s-fx { opacity: 1; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.6) 100%); }
+[data-fx="cctv"] .s-fx-clock::before { content: "● REC  "; color: #ff5546; }
+/* 렌즈 너머: 가장자리가 붉게 물든다 */
+[data-fx="lens"] .s-fx { opacity: 1; background: radial-gradient(circle at center, transparent 34%, rgba(90, 12, 6, 0.34) 62%, rgba(20, 2, 0, 0.82) 100%); }
+.s-hud[data-scene="1"] .s-top, .s-hud[data-scene="1"] .s-belt, .s-hud[data-scene="1"] .s-dot, .s-hud[data-scene="1"] .s-lookhint, .s-hud[data-scene="1"] .s-look-hint, .s-hud[data-scene="1"] .s-prompt, .s-hud[data-scene="1"] .s-toasts { visibility: hidden; }
+.s-titlecard.end h1 { font-size: 25px; letter-spacing: 0.05em; line-height: 1.5; }
+.s-titlecard.end p { margin-top: 22px; }
+.s-titlecard.out { animation: s-titlecard-out 0.6s ease forwards; }
+@keyframes s-titlecard-out { to { opacity: 0; } }

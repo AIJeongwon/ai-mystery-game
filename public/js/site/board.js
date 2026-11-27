@@ -282,7 +282,7 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
     sfx.wrong();
     ghost.classList.add("erase");
     slip(mx, my, res.kind === "rel" ? res.text : `이어지지 않는다. ${res.text}`, "miss", 4600);
-    if (res.hint) setTimeout(() => slip(mx, my + 64, "수첩의 '물음'에 실마리가 하나 적혔다.", "hint", 4200), 700);
+    if (res.hint) setTimeout(() => slip(mx, my + 64, `수첩의 '${def.wording?.tab || "물음"}'에 실마리가 하나 적혔다.`, "hint", 4200), 700);
     await sleep(520);
     ghost.remove();
     locked = false;
@@ -515,14 +515,14 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
     drawSheet();
     drawBar(res.minutes);
     drawStrip();
-    if (res.hint) slip(MAIN_W - SHEET_W / 2, mainH() - 26, "수첩의 '물음'에 실마리가 하나 적혔다.", "hint", 4200);
+    if (res.hint) slip(MAIN_W - SHEET_W / 2, mainH() - 26, `수첩의 '${def.wording?.tab || "물음"}'에 실마리가 하나 적혔다.`, "hint", 4200);
     save();
   }
 
   // ── 위쪽 띠 ──
   function drawBar(spent = 0) {
     const q = currentQuestion(def, st);
-    put(qEl, el("em", "지금의 물음"), el("b", q?.text || "—"), q?.sub ? el("span", q.sub) : null);
+    put(qEl, el("em", def.wording?.now || "지금의 물음"), el("b", q?.text || "—"), q?.sub ? el("span", q.sub) : null);
     clockEl.replaceChildren(fmtClock(st.minute), spent ? el("i.b-spent", `+${spent}분`) : el("small", "시계는 멈춰 있다"));
   }
   function showRead(id) {

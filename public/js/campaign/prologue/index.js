@@ -1,12 +1,12 @@
-// 프롤로그 「시험 전」 — 수능 AI 부정행위 사건의 첫 이틀.
-// 줄거리와 조사는 3D 현장에 있다 (data/sites/prologue.js, /site.html?case=prologue).
+// 현장 취재로 여는 장 — 지도에 올라 있는 사건(data/cases.js. 지금은 「부정행위」)의 현장까지 데려간다.
+// 줄거리와 조사는 3D 현장에 있다 (data/sites/one-question.js, /site.html?case=onequestion). 장의 id는 옛 저장과 맞추려고 prologue로 둔다.
 // 본 게임에서 이 장이 하는 일은 현장까지 데려가는 것뿐이다: 세계지도 → 국가 지도 → 사건 개요 → 현장.
 // (docs/roadmap/direction-proposal.md의 진행 순서. 화면은 ui/fieldwork.js와 ui/nation.js가 맡는다.)
 const flag = (k) => (g) => Boolean(g.campaign.flags[k]);
 
 export const PROLOGUE = {
   id: "prologue",
-  label: "프롤로그 · 시험 전",
+  label: "사건 · 부정행위",
   // 현장 취재로 진행하는 장: 경영 화면과 세계 시뮬레이션을 쓰지 않는다 (core/store.js의 FIELD_CHAPTERS와 맞춘다)
   field: true,
   beats: [

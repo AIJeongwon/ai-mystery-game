@@ -74,6 +74,52 @@ function drawGround(g, r) {
   g.append(n);
 }
 
+// 서울 북동쪽의 뼈대 (def.ground: "north"): 한강은 아래로 지나고, 중랑천이 북쪽에서 내려와 강으로 든다.
+// 개천 동쪽이 노원이다. 실제 지명만 쓴다.
+function drawGroundNorth(g, r) {
+  const north = [[-10, 548], [90, 540], [200, 534], [310, 540], [420, 552], [520, 560], [620, 552], [720, 540], [820, 546], [910, 556]];
+  const south = north.map(([x, y], i) => [x, y + 58 + Math.sin(i * 1.7) * 6]).reverse();
+  const nd = wobble(north, r, 2.4), sd = wobble(south, r, 2.4);
+  g.append(svg("path", { d: `${nd} L${south[0][0]} ${south[0][1].toFixed(1)} ${sd.slice(sd.indexOf(" C"))} Z`, class: "tv-water" }));
+  for (let i = 0; i < 18; i++) {
+    const x = lerp(20, 880, r()), y = 572 + (r() - 0.5) * 30, w = 14 + r() * 22;
+    g.append(svg("path", { d: `M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} ${(-3 + r() * 2).toFixed(1)} ${w.toFixed(0)} ${(r() * 2).toFixed(1)}`, class: "tv-ripple" }));
+  }
+  g.append(svg("path", { d: nd, class: "tv-bank" }), svg("path", { d: sd, class: "tv-bank" }));
+  // 중랑천: 북쪽에서 내려와 강으로 든다
+  g.append(svg("path", { d: wobble([[498, -10], [506, 70], [492, 150], [500, 230], [486, 310], [498, 390], [512, 470], [528, 556]], r, 3), class: "tv-stream" }));
+  // 개천을 건너는 다리 둘
+  for (const [x, y] of [[496, 262], [492, 356]]) {
+    g.append(svg("path", { d: wobble(along([x - 22, y + 5], [x + 22, y - 5], 2), r, 1), class: "tv-bridge" }));
+    for (let i = 1; i < 4; i++) g.append(svg("path", { d: `M${(x - 22 + i * 11 - 2).toFixed(1)} ${(y + 5 - i * 2.5 - 5).toFixed(1)} l4 10`, class: "tv-tie" }));
+  }
+  // 큰길: 연필로 흐리게
+  for (const road of [
+    [[40, 420], [196, 468], [330, 430], [474, 361]], [[474, 361], [596, 382], [760, 400], [890, 380]], [[474, 267], [640, 250], [780, 236], [890, 250]],
+    [[620, 30], [650, 140], [640, 250], [606, 382], [590, 520]], [[706, 176], [760, 110], [800, 30]], [[120, 60], [260, 180], [380, 290], [474, 267]], [[196, 468], [150, 330], [130, 200]],
+  ]) g.append(svg("path", { d: wobble(road.flatMap((p, i) => (i ? along(road[i - 1], p, 3).slice(1) : [p])), r, 2.4), class: "tv-road" }));
+  // 지명
+  g.append(svg("text", { x: 150, y: 584, class: "tv-name water", transform: "rotate(1 150 584)" }, "한  강"));
+  g.append(svg("text", { x: 518, y: 120, class: "tv-name small water", transform: "rotate(86 518 120)" }, "중랑천"));
+  g.append(svg("text", { x: 90, y: 400, class: "tv-name area" }, "중구"));
+  g.append(svg("text", { x: 800, y: 150, class: "tv-name area" }, "노원"));
+  g.append(svg("text", { x: 668, y: 300, class: "tv-name small" }, "중계동"));
+  g.append(svg("text", { x: 640, y: 432, class: "tv-name small" }, "공릉동"));
+  const n = svg("g", { transform: "translate(826 480)", class: "tv-north" });
+  n.append(svg("path", { d: "M0 22 L0 -20 M-7 -9 L0 -22 L7 -9" }), svg("text", { x: 0, y: -28 }, "N"));
+  g.append(n);
+}
+// 개천을 건너는 길은 가까운 다리를 지난다
+function routePointsNorth(a, b) {
+  const side = (p) => p[0] < 496;
+  if (side(a) === side(b)) return along(a, b, 4);
+  const [w, e] = side(a) ? [a, b] : [b, a];
+  const bridge = e[1] < 310 ? [[474, 267], [518, 257]] : [[470, 361], [514, 351]];
+  const pts = [...along(w, bridge[0], 4), ...along(bridge[1], e, 2)];
+  return side(a) ? pts : pts.reverse();
+}
+const GROUNDS = { north: { draw: drawGroundNorth, route: routePointsNorth } };
+
 // 지금 있는 곳에서 그곳까지: 강을 건너는 길은 다리를 지난다
 function routePoints(a, b) {
   const crosses = (a[1] < 270) !== (b[1] < 270);
@@ -93,7 +139,8 @@ export function openTravel({ root, def, st }) {
 
   const art = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "tv-map", role: "img", "aria-label": "약도" });
   const ground = svg("g", { class: "tv-ground" });
-  drawGround(ground, r);
+  const land = GROUNDS[def.ground] || { draw: drawGround, route: routePoints };
+  land.draw(ground, r);
   const routes = svg("g", { class: "tv-routes" });
   const pins = svg("g", { class: "tv-pins" });
   art.append(ground, routes, pins);
@@ -125,7 +172,7 @@ export function openTravel({ root, def, st }) {
     // 길: 지금 있는 곳에서 그곳까지
     let path = null, tag = null;
     if (here && !p.here) {
-      const pts = routePoints(here.at, p.at);
+      const pts = land.route(here.at, p.at);
       path = svg("path", { d: wobble(pts, rnd(`${here.id}>${p.id}`), 2.6), class: "tv-route", pathLength: 100 });
       const mid = pts[Math.floor(pts.length / 2)];
       tag = svg("g", { class: "tv-tag", transform: `translate(${mid[0].toFixed(0)} ${(mid[1] - 14).toFixed(0)}) rotate(${((r() - 0.5) * 6).toFixed(1)})` });

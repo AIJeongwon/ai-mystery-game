@@ -68,14 +68,14 @@ export function makeHud(root) {
     }
   };
   let lastQ = "";
-  hud.setQuestion = (q, [have, total] = [0, 0]) => {
+  hud.setQuestion = (q, [have, total] = [0, 0], label = "지금의 물음") => {
     const key = `${q?.id}:${have}`;
     if (key === lastQ) return;
     const changed = !lastQ.startsWith(`${q?.id}:`);
     lastQ = key;
     question.replaceChildren();
     if (!q) return;
-    question.append(el("span.s-q-eyebrow", "지금의 물음"), el("span.s-q-text", q.text));
+    question.append(el("span.s-q-eyebrow", label), el("span.s-q-text", q.text));
     if (q.sub) question.append(el("span.s-q-sub", q.sub));
     if (total) question.append(el("span.s-q-dots", "●".repeat(have) + "○".repeat(total - have)));
     if (changed) {
@@ -200,6 +200,7 @@ export function makeHud(root) {
       ...items.map((it) => el(`div.s-belt-item${active === it.tool ? ".on" : ""}`, it.key ? el("kbd", it.key) : null, it.title)),
       holding ? el("div.s-belt-item.holding", `들고 있다: ${holding}`) : null,
       marks.bag === false ? null : el("div.s-belt-item.dim", el("kbd", "I"), "소지품"),
+      ...(marks.extra || []).map((x) => link(x.k, x.key, x.title, 0, false)),
       link("book", "Tab", "수첩", marks.book, false),
       link("board", "B", "증거판", marks.board, marks.nudge),
     ].filter(Boolean));
@@ -211,10 +212,14 @@ export function makeHud(root) {
       tool.dataset.k = kind || "";
       tool.className = `s-tool ${kind || "off"}`;
       if (kind === "phone") tool.replaceChildren(el("div.s-phone-cam"), el("div.s-phone-bar", el("i"), "카메라 · 화면 가운데를 맞춘다"), el("div.s-phone-ring"));
+      else if (kind === "lens") tool.replaceChildren(el("div.s-lens", el("div.s-lens-view"), el("div.s-lens-ring"), el("small", "견본 렌즈 · NIR")), el("div.s-phone-bar", el("i"), "렌즈 너머 · 화면 가운데를 맞춘다"));
       else if (kind === "pen") tool.replaceChildren(el("div.s-pen", el("div.s-pen-lens", el("div.s-pen-digit")), el("small", "왼쪽 알 너머로 본 펜 · 뚜껑을 위로")));
       else tool.replaceChildren();
     }
-    if (kind === "phone") {
+    if (kind === "lens") {
+      tool.querySelector(".s-lens-ring").style.setProperty("--p", String(info.progress || 0));
+      tool.classList.toggle("found", Boolean(info.found));
+    } else if (kind === "phone") {
       tool.querySelector(".s-phone-ring").style.setProperty("--p", String(info.progress || 0));
       tool.classList.toggle("found", Boolean(info.found));
     } else if (kind === "pen") {
@@ -225,6 +230,16 @@ export function makeHud(root) {
   };
   // 휴대폰 화면이 차지하는 자리 (캔버스 좌표). 엔진이 여기에 두 번째 시점을 그린다.
   hud.phoneRect = () => tool.querySelector(".s-phone-cam")?.getBoundingClientRect() || null;
+  hud.toolRect = () => tool.querySelector(".s-phone-cam, .s-lens-view")?.getBoundingClientRect() || null;
+  // 재현 장면의 화면 효과: 방범 카메라("cctv"), 렌즈 너머("lens"). 한쪽 구석에 시각을 적는다.
+  const fxClock = el("div.s-fx-clock");
+  layer.append(el("div.s-fx"), fxClock);
+  hud.setScene = (on) => (layer.dataset.scene = on ? "1" : ""); // 장면이 도는 동안에는 물음과 허리띠를 거둔다
+  hud.setFx = (kind, clockText) => {
+    root.dataset.fx = kind || "";
+    fxClock.textContent = clockText || "";
+    fxClock.classList.toggle("on", Boolean(clockText));
+  };
 
   hud.setStats = (text) => {
     stats.classList.toggle("off", !text);

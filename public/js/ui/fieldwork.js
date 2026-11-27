@@ -8,7 +8,7 @@ import { h, $, toast, confirmDialog } from "./dom.js";
 import { setField, focusCountry, selectCountry, mapState } from "./map.js";
 import { setFieldStep } from "./hud.js";
 import { openNation, closeNation, nationOpen } from "./nation.js";
-import { NATION_MAPS, hasNationMap, HOME_BASE, CASE_PINS, casesIn, caseCounts } from "../data/cases.js";
+import { NATION_MAPS, hasNationMap, HOME_BASE, OPEN_PINS, casesIn, caseCounts } from "../data/cases.js";
 import { COUNTRIES } from "../data/countries.js";
 import { loadSaved, fmtClock } from "../site/state.js";
 import { sfx } from "../audio.js";
@@ -94,7 +94,7 @@ export async function enterNation(id, focus) {
 // 세계지도 위쪽으로 흐르는 속보 띠: 사건마다 적어 둔 그날의 소식
 function wire(on) {
   $(".field-wire")?.remove();
-  const items = on ? CASE_PINS.flatMap((c) => c.wire || []) : [];
+  const items = on ? OPEN_PINS.flatMap((c) => c.wire || []) : [];
   if (!items.length) return;
   const run = () => h("div.fw-run", ...items.map((it) => h("span.fw-item", h("b", it.src), it.text)));
   const track = h("div.fw-track", run(), run()); // 같은 줄을 두 번 이어 붙여 끊김 없이 돈다
@@ -135,7 +135,7 @@ export function startFieldwork(isNew) {
   syncWorld();
   setFieldStep("world");
   const first = casesIn(HOME_BASE.country)[0];
-  if (isNew) caption("프롤로그", "수능 다음 날, 금요일 아침", "세계지도에서 대한민국을 누른다");
+  if (isNew && first) caption(`${first.eyebrow} ${first.title}`, first.when, "세계지도에서 대한민국을 누른다");
   // 이미 현장에 다녀온 저장이면 그 사건의 개요까지 바로 편다: 한 번만 누르면 현장으로 돌아간다
   else if (G.campaign.flags.departed && first) setTimeout(() => enterNation(first.country, first.id), 700);
 }

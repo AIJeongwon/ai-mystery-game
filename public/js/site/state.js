@@ -172,6 +172,11 @@ export function canSay(fact, ctx) {
 export function sayable(npc, ctx) {
   return npc.facts.filter((f) => canSay(f, ctx));
 }
+// 내민 증거가 규칙에 꼭 맞는데 아직 하지 않은 말. 모델이 그 말을 놓쳤을 때 규칙이 대신 말하게 한다 (단서의 판정은 규칙).
+export function dueByShown(npc, ctx) {
+  if (!ctx.shown?.length) return null;
+  return npc.facts.find((f) => !ctx.said.includes(f.id) && (f.rule || []).some((r) => r.shown && ruleMatches(r, ctx))) || null;
+}
 // 모델의 답을 검증한다. 말할 수 없는 사실을 밝혔으면 통째로 버린다.
 export function acceptNpcReply(npc, ctx, data) {
   if (!data || typeof data.speech !== "string" || !Array.isArray(data.revealed)) return null;

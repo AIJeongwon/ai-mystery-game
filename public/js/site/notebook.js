@@ -42,7 +42,7 @@ function wobblyRect(x, y, w, h, r, amp = 0.9) {
 const MARK = { seen: ["✓", "직접 본 것"], heard: ["❝", "들은 것"], false: ["✕", "거짓으로 드러난 것"], note: ["∴", "판에서 이은 것"] };
 
 export function openNotebook({ root, def, st, tab = null, map = null, photos = {}, save = () => {}, onChange = () => {} }) {
-  const TABS = ALL_TABS.filter((t) => !(def.noMap && t.id === "map")); // 걸어 다니지 않는 곳에는 약도가 없다
+  const TABS = ALL_TABS.filter((t) => !(def.noMap && t.id === "map")).map((t) => (t.id === "q" && def.wording?.tab ? { ...t, label: def.wording.tab } : t)); // 걸어 다니지 않는 곳에는 약도가 없다
   let cur = Math.max(0, TABS.findIndex((t) => t.id === (tab || st.book?.tab || "q")));
   let done = null, flipping = false;
   const fresh = new Set(); // 이번에 처음 보이는 줄
@@ -66,11 +66,11 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
 
   // ── 물음 ──
   function pageQuestions() {
-    const Q = questionsPage(def, st), nowIt = Q.list.find((x) => x.now), out = [head("물음", null)];
+    const Q = questionsPage(def, st), nowIt = Q.list.find((x) => x.now), out = [head(def.wording?.tab || "물음", null)];
     if (nowIt) {
       const q = nowIt.q;
       out.push(el(cls(`q:${q.id}`, "div.n-qnow"),
-        el("em", "지금의 물음"),
+        el("em", def.wording?.now || "지금의 물음"),
         el("h3", q.text),
         q.sub ? el("p.n-qsub", `→ ${q.sub}`) : null,
         nowIt.total ? el("ul.n-qcards", nowIt.cards.map((c) => el(`li${c.owned ? ".have" : ""}`, el("i", c.owned ? "●" : "○"), c.owned ? c.title : "아직 모른다"))) : null));
@@ -90,7 +90,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
     }
     const past = Q.list.filter((x) => !x.now).reverse();
     if (past.length) {
-      out.push(el("h4", "지나온 물음"), el("ul.n-past", past.map((x) => el("li", el("i", "✓"), el("span", x.q.text),
+      out.push(el("h4", def.wording?.past || "지나온 물음"), el("ul.n-past", past.map((x) => el("li", el("i", "✓"), el("span", x.q.text),
         x.hints.length ? el("small", x.hints.at(-1)) : null))));
     }
     return out;

@@ -73,7 +73,7 @@ export function makeFrame({ root, kind, title, sub, prompt, def, st, save = () =
   frame.miss = (res) => {
     sfx.wrong();
     frame.slip(res.text, "miss", 5200);
-    if (res.hint) setTimeout(() => frame.slip("수첩의 '물음'에 실마리가 하나 적혔다.", "hint", 4200), 700);
+    if (res.hint) setTimeout(() => frame.slip(`수첩의 '${def.wording?.tab || "물음"}'에 실마리가 하나 적혔다.`, "hint", 4200), 700);
     save();
   };
   // 찾은 것이 카드가 되는 순간: 가운데에 한 장이 놓였다가 증거판 쪽으로 날아간다

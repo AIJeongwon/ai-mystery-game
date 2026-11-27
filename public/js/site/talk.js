@@ -2,7 +2,7 @@
 // 묻는 말은 자유롭게 쓴다. 증거를 두 장까지 내밀 수 있다. 받아 적을 말에는 밑줄을 긋는다(문장을 누른다).
 // 무엇을 말할 수 있는지는 state.js의 규칙이 정한다. LLM이 없으면 같은 규칙으로 정해 둔 대사를 말한다.
 import { el, typeInto } from "./hud.js";
-import { sayable, acceptNpcReply, ruleNpcReply, sentences } from "./state.js";
+import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, sentences } from "./state.js";
 import { ask, llm } from "../llm/api.js";
 import { siteNpcRequest, siteNpcTurn } from "../llm/tasks/site-npc.js";
 
@@ -18,7 +18,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
 
   const log = el("div.s-talk-log");
   const tray = el("div.s-talk-tray");
-  const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", placeholder: "무엇을 물을까 (Enter로 묻는다)" });
+  const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", spellcheck: "false", autocomplete: "off", placeholder: "무엇을 물을까 (Enter로 묻는다)" });
   const mode = el("span.s-talk-mode");
   const sendBtn = el("button.s-talk-send", { onclick: () => send() }, "묻는다");
   const layer = el("div.s-talk",
@@ -89,6 +89,9 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     if (llm.online) {
       const r = await ask(siteNpcRequest(def, npc, facts, st, { trust: me.trust, text, shown }));
       if (r.ok) out = acceptNpcReply(npc, ctx, r.data);
+      // 내민 증거가 규칙에 맞는데 모델이 새 말을 꺼내지 않았으면, 그 말은 규칙대로 한다
+      const due = out && !out.revealed.some((id) => !me.said.includes(id)) ? dueByShown(npc, ctx) : null;
+      if (due) out = { speech: due.say || due.text, revealed: [due.id], trust_delta: out.trust_delta, end: false };
       drawMode();
     }
     const byRule = !out;

@@ -17,6 +17,8 @@ export function recOf(st) {
   r.ledger ||= {}; //  장부 id → { marks, filters, sort, done }
   r.flow ||= {}; //    흐름 id → { open, marks, done }
   r.answers ||= {}; // 대조 id → { on, done }
+  r.blink ||= {}; //   깜빡임 id → { stamps, offset, odd, done }
+  r.still ||= {}; //   정지 화면 id → { found, done }
   r.wrong ||= {}; //   열쇠 → 틀린 횟수
   return r;
 }
@@ -30,7 +32,7 @@ function countWrong(def, st, key) {
 }
 
 // ── 책상 위의 것들 ──
-// def.probes: [{ id, kind:"web"|"ledger"|"flow"|"answers", ref, label, when, lockText, minutes }]
+// def.probes: [{ id, kind:"web"|"ledger"|"flow"|"answers"|"blink"|"still", ref, label, when, lockText, minutes }]
 export const probeOf = (def, id) => (def.probes || []).find((p) => p.id === id) || null;
 export function probeDone(def, st, probe) {
   const r = recOf(st), R = def.records;
@@ -38,6 +40,8 @@ export function probeDone(def, st, probe) {
   if (probe.kind === "ledger") return Boolean(r.ledger[probe.ref]?.done) || R.ledgers[probe.ref].find.gives in st.evidence;
   if (probe.kind === "flow") return Boolean(r.flow[probe.ref]?.done) || R.flows[probe.ref].find.gives in st.evidence;
   if (probe.kind === "answers") return Boolean(r.answers[probe.ref]?.done) || R.answers[probe.ref].find.gives in st.evidence;
+  if (probe.kind === "blink") return Boolean(r.blink[probe.ref]?.done) || R.blinks[probe.ref].find.gives in st.evidence;
+  if (probe.kind === "still") return Boolean(r.still[probe.ref]?.done) || R.stills[probe.ref].find.gives in st.evidence;
   return false;
 }
 // "hidden"(아직 책상에 없다) | "locked"(있지만 펼 수 없다) | "open" | "done"
@@ -325,4 +329,97 @@ export function answersPick(def, st, id, q, option) {
 export function answersChance(def, id) {
   const A = def.records.answers[id], p = A.ratios.by[A.find.q][A.find.option - 1] / 100, n = A.sheets.length;
   return { percent: A.ratios.by[A.find.q][A.find.option - 1], people: n, oneIn: Math.round(1 / p ** n) };
+}
+
+// ── 깜빡임 읽기 ──
+// 영상 속의 번쩍임을 세어 띠에 찍고, 띠를 정답표 위에서 밀어 맞는 자리를 찾는다.
+// def.records.blinks[id]: { from, to, every, bursts:[{ at, n }], key:{ 문항: 답 }, first, find:{ gives, odd, effect } }
+// 몇 번 번쩍였는지는 화면이 보여 줄 뿐이고, 플레이어가 찍은 숫자가 틀렸으면 띠는 어디에도 맞지 않는다.
+export function blinkOf(st, id) {
+  return (recOf(st).blink[id] ||= { stamps: {}, offset: null, odd: null, done: false });
+}
+const blinkQs = (B) => Object.keys(B.key).map(Number).sort((a, b) => a - b);
+// 띠의 첫 칸을 놓을 수 있는 문항 번호들
+export function blinkSlots(def, id) {
+  const B = def.records.blinks[id], qs = blinkQs(B);
+  return qs.slice(0, qs.length - B.bursts.length + 1);
+}
+export function blinkStamp(def, st, id, i, n) {
+  const B = def.records.blinks[id], me = blinkOf(st, id);
+  if (me.done || !B.bursts[i]) return false;
+  if (!n) delete me.stamps[i];
+  else me.stamps[i] = Math.max(1, Math.min(5, n | 0));
+  return true;
+}
+export function blinkSlide(def, st, id, q) {
+  const me = blinkOf(st, id);
+  if (me.done || !blinkSlots(def, id).includes(q)) return false;
+  me.offset = q;
+  return true;
+}
+export function blinkOdd(def, st, id, i) {
+  const B = def.records.blinks[id], me = blinkOf(st, id);
+  if (me.done || !B.bursts[i]) return false;
+  me.odd = me.odd === i ? null : i;
+  return true;
+}
+// 찍은 숫자들을 q번부터 대었을 때 정답과 맞는 칸의 수
+const blinkMatches = (B, stamps, q) => B.bursts.reduce((n, _, i) => n + (stamps[i] != null && stamps[i] === B.key[q + i] ? 1 : 0), 0);
+export function blinkView(def, st, id) {
+  const B = def.records.blinks[id], me = blinkOf(st, id);
+  const cells = B.bursts.map((b, i) => {
+    const q = me.offset == null ? null : me.offset + i;
+    return { i, at: b.at, n: me.stamps[i] ?? null, q, key: q == null ? null : B.key[q], match: q != null && me.stamps[i] != null && me.stamps[i] === B.key[q], odd: me.odd === i };
+  });
+  return {
+    blink: B, cells, offset: me.offset, slots: blinkSlots(def, id), questions: blinkQs(B),
+    stamped: cells.filter((c) => c.n != null).length, total: B.bursts.length,
+    matches: me.offset == null ? 0 : blinkMatches(B, me.stamps, me.offset),
+    done: me.done || B.find.gives in st.evidence,
+  };
+}
+export function blinkSubmit(def, st, id) {
+  const B = def.records.blinks[id], me = blinkOf(st, id), F = B.find, key = `blink:${id}`, total = B.bursts.length;
+  if (F.gives in st.evidence) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
+  const stamped = Object.keys(me.stamps).length;
+  if (stamped < total) return { ok: false, kind: "partial", text: `아직 세지 않은 번쩍임이 있다. ${total}번 가운데 ${stamped}번을 찍었다.` };
+  if (me.offset == null) return { ok: false, kind: "slide", text: "띠를 아직 정답표에 대지 않았다." };
+  const here = blinkMatches(B, me.stamps, me.offset);
+  const best = Math.max(...blinkSlots(def, id).map((q) => blinkMatches(B, me.stamps, q)));
+  const right = B.bursts.every((b, i) => me.stamps[i] === b.n);
+  if (!right && best < total - 1) return { ok: false, kind: "count", text: `이 자리에서는 ${total - here}칸이 어긋난다. 띠를 어디에 대어도 두 칸 넘게 어긋난다. 센 횟수부터 다시 본다.`, hint: countWrong(def, st, key) };
+  if (me.offset !== B.first || !right) return { ok: false, kind: "slide", text: `이 자리에서는 ${total - here}칸이 어긋난다. 띠를 더 밀어 본다.`, hint: countWrong(def, st, key) };
+  if (me.odd == null) return { ok: false, kind: "odd", text: "거의 다 맞는다. 그런데 한 칸이 어긋난다. 그 칸을 짚는다." };
+  if (me.odd !== F.odd) return { ok: false, kind: "odd", text: "그 칸은 정답과 같다. 어긋나는 칸은 다른 곳이다.", hint: countWrong(def, st, key) };
+  me.done = true;
+  return { ok: true, card: F.gives, fresh: apply(st, { ...(F.effect || {}), evidence: [F.gives] }) };
+}
+
+// ── 가려진 한 줄 ──
+// 흐린 정지 화면에서 문제지 위에 놓인 것을 찾고, 받아 둔 문제지의 같은 줄에 그것을 놓아 본다.
+// def.records.stills[id]: { zones:[{ id, label, x, y, w, h, rot, line? }], spot:{ need, near, miss }, sheet:{ card, lines:[{ id, text }] }, cover:{ line, near }, find:{ gives, effect } }
+export function stillOf(st, id) {
+  return (recOf(st).still[id] ||= { found: false, done: false });
+}
+export function stillView(def, st, id) {
+  const S = def.records.stills[id], me = stillOf(st, id);
+  return { still: S, found: me.found, sheet: S.sheet.card in st.evidence, lines: S.sheet.lines, done: me.done || S.find.gives in st.evidence };
+}
+// 정지 화면의 한 곳을 짚는다 (zone이 null이면 빈 곳)
+export function stillSpot(def, st, id, zone) {
+  const S = def.records.stills[id], me = stillOf(st, id);
+  if (me.found) return { ok: false, kind: "dup", text: "이미 찾았다. 문제지 위의 사인펜이다." };
+  if (zone !== S.spot.need) return { ok: false, kind: "miss", text: S.spot.near?.[zone] || S.spot.miss, hint: countWrong(def, st, `still:${id}`) };
+  me.found = true;
+  return { ok: true, zone };
+}
+// 문제지의 한 줄에 펜을 놓는다
+export function stillCover(def, st, id, line) {
+  const S = def.records.stills[id], me = stillOf(st, id);
+  if (S.find.gives in st.evidence) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
+  if (!me.found) return { ok: false, kind: "order", text: "먼저 정지 화면에서 문제지 위에 놓인 것을 찾는다." };
+  if (!(S.sheet.card in st.evidence)) return { ok: false, kind: "lack", text: "맞춰 볼 문제지가 없다. 9번 자리의 수험생에게서 문제지를 받는다." };
+  if (line !== S.cover.line) return { ok: false, kind: "miss", text: S.cover.near?.[line] || "정지 화면의 펜은 그 줄에 있지 않다.", hint: countWrong(def, st, `still:${id}`) };
+  me.done = true;
+  return { ok: true, card: S.find.gives, fresh: apply(st, { ...(S.find.effect || {}), evidence: [S.find.gives] }) };
 }

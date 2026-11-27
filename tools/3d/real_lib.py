@@ -503,6 +503,10 @@ class Real:
         self._tripo[key] = me
         return me
 
+    def cleaned(self, name, decimate=1.0, key=None):
+        """clean_tripo.py가 다듬어 둔 소품 (tools/_raw/3d/clean/<name>.glb): 실제 크기, 앞이 -Y, 바닥 가운데가 원점. 크기는 손대지 않는다."""
+        return self.tripo(os.path.join("..", "clean", name + ".glb"), key or name, None, 0.0, decimate)
+
     def place(self, name, me, loc, yaw=0.0, c=None, scale=None):
         o = bpy.data.objects.new(name, me)
         o.location = loc
