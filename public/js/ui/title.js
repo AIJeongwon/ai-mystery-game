@@ -6,6 +6,7 @@ import { TIERS } from "../data/progress.js";
 import { llm, checkHealth, setCode, getCode, llmReasonText } from "../llm/api.js";
 import { on } from "../core/bus.js";
 import { music, sfx } from "../audio.js";
+import { startRain } from "./rain.js";
 
 let onStart = null;
 let statusBound = false;
@@ -60,6 +61,7 @@ export function showTitle(startFn) {
       status),
     h("div.title-foot", "이 게임에 나오는 인물·기업·기관·언론사와 사건은 모두 허구이며, 실제와 관련이 없습니다."),
   );
+  startRain(el, $(".title-bg"));
   music("title");
 }
 
