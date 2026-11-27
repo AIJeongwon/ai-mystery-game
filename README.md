@@ -4,7 +4,7 @@
 
 > 쓰는 대로, 세상은 그렇게 안다.
 
-1인 매체의 기자가 되어 세계지도 위의 사건을 취재하고, 기사를 직접 써서 발행합니다. 기사 속 한 문장에 **記定 도장**을 찍으면, 그 문장은 진실 여부와 상관없이 세상 모두가 원래부터 알던 상식이 됩니다. "새로 시작"은 세계지도에서 나라와 사건을 골라 3D 현장으로 가는 프롤로그 「시험 전」으로 이어지고([방향 전환](docs/roadmap/direction-proposal.md)), 예전 방식(매체 경영과 제1장 「이미 찍힌 문장」)은 새로 시작 창에서 고릅니다.
+1인 매체의 기자가 되어 세계지도 위의 사건을 취재하고, 기사를 직접 써서 발행합니다. 기사 속 한 문장에 **記定 도장**을 찍으면, 그 문장은 진실 여부와 상관없이 세상 모두가 원래부터 알던 상식이 됩니다. "새로 시작"은 세계지도에서 나라와 사건을 골라 3D 현장으로 갑니다([3D 현장](docs/dev/site.md)). 지금 열리는 현장은 옛 3D 캠페인의 것이고, 3D 캠페인은 새 시나리오 「한 문제」로 다시 씁니다. 예전 방식(매체 경영과 제1장 「이미 찍힌 문장」)은 새로 시작 창에서 고릅니다.
 
 게임 속 인물·기업·기관·언론사와 사건은 모두 허구입니다.
 
@@ -40,7 +40,7 @@ npm start
 npm run check
 ```
 
-린트, 시험, 회귀 지문을 차례로 실행합니다. 고친 뒤와 PR을 올리기 전에 돌립니다. 각 검사가 잡는 것과 손으로 확인하는 범위는 [검증](docs/dev/testing.md)에 있습니다. 주소 뒤에 `?dev=1`을 붙이면 타이틀을 건너뛰고 프롤로그의 세계지도에서, `?dev=1&skip=1`을 붙이면 예전 방식(매체 경영)에서 시작합니다.
+린트, 시험, 회귀 지문을 차례로 실행합니다. 고친 뒤와 PR을 올리기 전에 돌립니다. 각 검사가 잡는 것과 손으로 확인하는 범위는 [검증](docs/dev/testing.md)에 있습니다. 주소 뒤에 `?dev=1`을 붙이면 타이틀을 건너뛰고 현장 취재 모드의 세계지도에서, `?dev=1&skip=1`을 붙이면 예전 방식(매체 경영)에서 시작합니다.
 
 ```
 server/          정적 파일 + Claude API 중계 (모델·effort 고정, 키 보관, 접속 보호)
@@ -67,16 +67,17 @@ tools/           회귀 지문, 밸런스 봇, 공유 실행과 점검, 에셋 �
 | [취재와 기사](docs/design/reporting.md) | 취재 행동, 인터뷰, 기사 판정, 조회수와 신뢰도 |
 | [경영과 경쟁](docs/design/management.md) | 수익과 비용, 매체 등급, 인력·지국, 경쟁 언론사 |
 | [記定 시스템](docs/design/canon.md) | 도장의 규칙, 감정과 적용, 각인, 소멸·환원 |
-| [캠페인 시나리오](docs/design/campaign.md) | 프롤로그와 제1장의 줄거리·증거·추리 (**스포일러**) |
+| [캠페인 시나리오](docs/design/campaign.md) | 예전 방식의 옛 프롤로그와 제1장의 줄거리·증거·추리 (**스포일러**) |
 | [LLM 연출](docs/design/llm.md) | LLM이 맡는 일 여섯 가지, 프롬프트 규칙, 규칙 기반 대안 |
 | [화면·아트·사운드](docs/design/presentation.md) | 화면 구성, 에셋, 소리, 글꼴 |
 | [기술 구조](docs/dev/architecture.md) | 폴더와 모듈, 게임 상태, 확장 방법 |
+| [3D 현장](docs/dev/site.md) | 현장 엔진, 수첩과 증거판, 조사 방식 화면, 본 게임에서 들어가는 길, 에셋 제작 |
 | [서버와 공유](docs/dev/server.md) | 서버 API, 접속 코드와 한도, 공유 방법 |
 | [검증](docs/dev/testing.md) | 검사 명령, 시험 파일, 손으로 확인하는 범위 |
 | [Docker 구성과 배포](docs/dev/docker.md) | 컨테이너 구성과 서버 배포 설계안 (구현 전) |
 | [알려진 문제](docs/roadmap/known-issues.md) | 지금 있는 결함과 확인하지 못한 부분 |
 | [향후 개발 계획](docs/roadmap/plan.md) | 할 일의 순서, 제안, 정할 것 |
-| [방향 전환](docs/roadmap/direction-proposal.md) · [캠페인 현장 3D 설계](docs/roadmap/campaign-3d-design.md) | 경영을 없애고 세계 → 국가 → 3D 현장 추리로 가는 방향과, 수능 AI 부정행위 사건으로 바꾼 캠페인의 현장 (**결정과 제안**) |
+| [새 시나리오 「한 문제」](docs/roadmap/scenario-one-question.md) · [사건 지도](docs/roadmap/scenario-one-question-map.html) · [에셋 목록](docs/roadmap/scenario-one-question-assets.md) | 3D 캠페인의 새 시나리오(수능 AI 부정행위 사건). 대부분 제안이며 구현된 것은 없음 (**스포일러**) |
 | [팀 일정](docs/team-plan.md) · [평가 기준](docs/evaluation.md) | 발표 일정, 평가 항목과 확인 방법 |
 | [브랜치와 PR 운영](CONTRIBUTING.md) · [AI 협업 운영수칙](docs/ai-collaboration.md) · [AI 작업 규칙](AGENTS.md) | 협업 규칙 |
 
