@@ -56,6 +56,7 @@ public/js/
     prologue/  ch1/    장마다 폴더 하나. prologue는 3D 현장까지 데려가는 목표만 가진다(field: true. 옛 3D 캠페인의 장)
   ui/          dom map hud drawers panels manage detail interview editor cutscene casefile title
                nation(국가 지도: 시·도, 사건 핀, 개요, 떠나는 연출)  fieldwork(현장 취재 모드: 세계지도 → 국가 지도 → 사건 → 현장을 잇는다. 지도 위의 '속보' 띠도 여기서 단다)
+               rain(타이틀 화면의 비와 번개. 타이틀이 가려지면 멈춘다)
   site/        3D 현장 (설명은 docs/dev/site.md. site.html에서 따로 열린다. 본 게임에서는 ui/fieldwork가 주소로 넘어오고, 약도의 "세계지도로 나간다"가 /?resume으로 돌아간다.
                저장은 따로다: 본 게임은 현장의 저장에서 지금 있는 곳과 시각만 읽는다)
                main engine(불러오기, 이동, 조사점, 빛) state(규칙. 화면을 모름) nav(길 찾기, 충돌)
