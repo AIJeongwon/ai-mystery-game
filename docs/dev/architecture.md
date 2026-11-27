@@ -55,7 +55,7 @@ public/js/
   campaign/    engine(비트 진행, 목표 평가)  chapters(장 등록. 목록 순서 = 진행 순서)
     prologue/  ch1/    장마다 폴더 하나. prologue는 3D 현장까지 데려가는 목표만 가진다(field: true. 옛 3D 캠페인의 장)
   ui/          dom map hud drawers panels manage detail interview editor cutscene casefile title
-               nation(국가 지도: 시·도, 사건 핀, 개요, 떠나는 연출)  fieldwork(현장 취재 모드: 세계지도 → 국가 지도 → 사건 → 현장을 잇는다)
+               nation(국가 지도: 시·도, 사건 핀, 개요, 떠나는 연출)  fieldwork(현장 취재 모드: 세계지도 → 국가 지도 → 사건 → 현장을 잇는다. 지도 위의 '속보' 띠도 여기서 단다)
   site/        3D 현장 (설명은 docs/dev/site.md. site.html에서 따로 열린다. 본 게임에서는 ui/fieldwork가 주소로 넘어오고, 약도의 "세계지도로 나간다"가 /?resume으로 돌아간다.
                저장은 따로다: 본 게임은 현장의 저장에서 지금 있는 곳과 시각만 읽는다)
                main engine(불러오기, 이동, 조사점, 빛) state(규칙. 화면을 모름) nav(길 찾기, 충돌)
@@ -67,6 +67,7 @@ public/js/
                probe-flow(금융 시간 띠) probe-answers(답안 대조)
                desk(2D 책상. 옛 캠페인에서 조사 방식 화면을 여는 곳. three.js와 engine을 불러오지 않고, 수첩과 증거판은 그대로 쓴다)
                travel(약도. 장소를 옮긴다. 갈 수 있는 곳과 걸리는 시간은 state가 정한다)
+               fx(장소의 공기: 떨어지는 은행잎, 떠다니는 먼지. 규칙과 무관한 꾸밈이다)
                현장의 내용(조사점, 인물, 열람, 물음, 시한, 연결, 추리, 기록)은 data/sites/에 있다. 지금 있는 것은 옛 3D 캠페인의 데이터다
                index.js가 현장 목록(SITES)과 사건 목록(CASES)을 모은다. kind가 "desk"이면 main이 engine 대신 desk를 연다
                save가 같은 현장들은 한 사건이다(옛 데이터의 prologue 네 장소). 상태 하나를 함께 쓰고,
