@@ -1,6 +1,6 @@
 # 3D 현장 제작 도구
 
-3D 현장([3D 현장](../../docs/dev/site.md))의 공간, 소품, 인물을 만드는 Blender 스크립트입니다. 2026-11-19에 옛 3D 캠페인의 시험실 하나(`room12`)를 이 순서로 끝까지 만들어 확인했습니다. 아래의 장소와 소품은 모두 옛 캠페인의 것이고, 새 시나리오 「한 문제」의 에셋은 아직 없습니다.
+3D 현장([3D 현장](../../docs/dev/site.md))의 공간, 소품, 인물을 만드는 Blender 스크립트입니다. 2026-11-19에 옛 3D 캠페인의 시험실 하나(`room12`)를 이 순서로 끝까지 만들어 확인했습니다. 2026-11-28에는 같은 순서로 「부정행위」의 다섯 공간을 만들었습니다(아래 '「부정행위」의 다섯 공간'). 그 밖의 장소와 소품은 옛 캠페인의 것입니다.
 
 - 결과물(`public/assets/3d/`)은 Git LFS 없이 일반 파일로 저장소에 들어 있습니다. 저장소만 받으면 3D 현장이 열립니다. 원본(`tools/_raw/3d/`)은 **저장소에 올리지 않습니다.** 에셋을 다시 지으려면 아래 순서를 따르는데, Tripo에서 받은 원본 glb는 다시 만들 수 없으므로(생성 결과가 매번 다릅니다) 따로 받아야 합니다.
 - 스크립트의 경로는 `D:\ai-mystery-game`으로 적혀 있습니다. 다른 자리에서 쓰려면 각 파일 위쪽의 `HERE`, `TRIPO`, `OUT`을 고칩니다.
@@ -24,6 +24,14 @@
 | `make_prop_textures.py` | 단서 그림(펜 라벨, 점검표 스티커 두 가지, 기판 화면). Blender 밖에서 Python과 Pillow로 돌린다 |
 | `build_props.py` | 열람용 소품 넷(펜, 뿔테, 천장 속, 빈 천장 속), 프롤로그의 열람 소품 셋(택배 상자, 필통, 연습지), 인물 불러오기·내보내기 |
 | `export_glb.py` | 컬렉션 하나를 glb로. Draco, WebP, 동작 |
+| `onequestion_layout.py` | 「부정행위」 다섯 공간(편집국, 행정실, 3층 복도와 12시험실, 태윤의 방, 루미온 랩)의 치수와 자리. 이름을 바꾸면 `public/js/data/sites/one-question.js`도 같이 바꾼다 |
+| `build_onequestion_blockout.py` | 다섯 공간의 블록아웃. 컬렉션 `newsroom` `admin` `floor3` `taeyun` `lab`. `-- export`로 `oq_<장소>_blockout.glb`를 모두 내보낸다 |
+| `inspect_tripo.py` | Tripo에서 받은 glb의 치수·면 수·재질·뼈대를 적고 앞과 비스듬한 쪽에서 한 장씩 찍는다. 다듬기 전에 본다 |
+| `clean_tripo.py` | Tripo 소품을 게임에 놓을 수 있게 다듬는다: 겹친 꼭짓점 붙이기, 앞을 −Y로, 한 파일에 든 여러 물건 떼어 내기, 실제 치수, 바닥에 붙이기, 텍스처 줄이기, 이름 고치기. 결과는 `tools/_raw/3d/clean/` |
+| `make_onequestion_textures.py` | 다섯 공간의 글자 그림(칠판, 좌석표, 메모, 안내문, 접수증, 문제지 따위). Blender 밖에서 Pillow로 돌린다 |
+| `pose_char.py` | 뼈대가 든 인물 glb에 자세(앉기, 답 적기, 서기)를 잡아 움직이지 않는 메시로 굽는다. 재현 장면의 수험생과 감독관에 쓴다 |
+| `build_onequestion_chars.py` | 말을 거는 인물(염 부장, 편도식, 태윤, 하지온)을 메시와 뼈대, 동작만 남겨 `public/assets/3d/chars/`로 다시 싼다. 모현주는 이미 있는 `bae.glb`를 쓴다 |
+| `build_onequestion_real.py` | 다섯 공간의 사실화, 조명 굽기, 내보내기를 장소 하나씩 한 번에 한다 |
 
 ## 순서
 
@@ -104,6 +112,28 @@ export_char("bae")   # 동작 이름은 idle, agree
 | 재질 `*lens_film`, `*lens` | 안경의 왼쪽 알(필름)과 오른쪽 알 |
 
 이름과 사건 데이터가 맞는지는 `tests/site.test.mjs`가 `room12_layout.py`를, `tests/prologue.test.mjs`가 `prologue_layout.py`를 읽어 확인합니다.
+
+## 「부정행위」의 다섯 공간
+
+Tripo에서 받은 소품은 받은 그대로 놓지 않습니다. 크기가 1로 맞춰져 있고, 앞이 제각각이고, 여러 물건이 한 덩어리로 붙어 있기도 하기 때문입니다. 먼저 살펴보고(`inspect_tripo.py`) 다듬은 뒤(`clean_tripo.py`) 씁니다. 장소 빌드는 다듬은 것을 `Real.cleaned("<이름>")`으로 부릅니다.
+
+```bash
+B="/d/Blender/blender.exe --background --factory-startup --python"
+$B tools/3d/inspect_tripo.py -- tools/_raw/3d/tripo/one_question tools/_raw/3d/inspect   # 받은 것 살펴보기
+$B tools/3d/clean_tripo.py                                                             # 소품 다듬기 (이름을 주면 그것만)
+python tools/3d/make_onequestion_textures.py                                           # 글자 그림
+for n in yeom pyeon taeyun lab_head; do $B tools/3d/build_onequestion_chars.py -- $n; done   # 말을 거는 인물
+$B tools/3d/build_onequestion_blockout.py -- export                                    # 블록아웃 다섯
+for s in newsroom taeyun admin floor3 lab; do $B tools/3d/build_onequestion_real.py -- $s; done   # 사실화 + 굽기 + 내보내기
+```
+
+- 사실화는 장소마다 Blender를 한 번씩 띄웁니다. 조명을 구울 때 다른 장소가 섞이지 않게 하려는 것입니다. 한 장소에 한 분 남짓 걸립니다(2048 화소, 표본 256, 석 장). `quick`을 붙이면 낮은 화질로 빨리 굽고, `nobake`는 굽지 않습니다.
+- 결과는 `public/assets/3d/sites/oq_<장소>.glb`와 `oq_<장소>_lm_{lamp,sky,sun}.jpg`, 그리고 `tools/_raw/3d/blend/oq_<장소>.blend`입니다.
+- 충돌 상자와 자리 표시는 사실화가 블록아웃의 것을 그대로 가져옵니다. 가구를 옮기면 블록아웃의 충돌 상자도 같이 옮기고 둘 다 다시 내보냅니다. 통로는 0.7m 넘게 남깁니다(걷는 사람의 반지름이 0.24m이고 길 찾기의 칸이 0.2m다). 살펴볼 것 앞에 설 자리가 가구에 갇히지 않는지 게임에서 걸어 봅니다.
+- 벽 둘의 끝 면이 한 평면에서 만나면 구운 빛이 어른거립니다. 한쪽 벽을 조금 짧게 끊습니다.
+- 열린 문짝은 벽에 붙여 세우고 충돌 상자를 두지 않습니다. 문 앞의 출발점이 문짝과 가구 사이에 갇힐 수 있습니다.
+- 12시험실의 앉은 수험생 스물네 명, 책상 위의 시험지, 닫힌 앞문은 한 묶음으로 숨겨 두었다가(`replay_people`, `replay_sheets`, `door_front_closed`) 재현 장면에서만 켭니다. 세워 보는 감독관은 `sup_front`, `sup_back`, `sup_aisle`입니다.
+- 이름과 사건 데이터가 맞는지는 `tests/one-question.test.mjs`가 `onequestion_layout.py`를 읽어 확인합니다.
 
 ## 프롤로그의 사실화
 

@@ -4,7 +4,7 @@
 
 > 쓰는 대로, 세상은 그렇게 안다.
 
-1인 매체의 기자가 되어 세계지도 위의 사건을 취재하고, 기사를 직접 써서 발행합니다. 기사 속 한 문장에 **記定 도장**을 찍으면, 그 문장은 진실 여부와 상관없이 세상 모두가 원래부터 알던 상식이 됩니다. "새로 시작"은 세계지도에서 나라와 사건을 골라 3D 현장으로 갑니다([3D 현장](docs/dev/site.md)). 지금 열리는 현장은 옛 3D 캠페인의 것이고, 3D 캠페인은 새 시나리오 「한 문제」로 다시 씁니다. 예전 방식(매체 경영과 제1장 「이미 찍힌 문장」)은 새로 시작 창에서 고릅니다.
+1인 매체의 기자가 되어 세계지도 위의 사건을 취재하고, 기사를 직접 써서 발행합니다. 기사 속 한 문장에 **記定 도장**을 찍으면, 그 문장은 진실 여부와 상관없이 세상 모두가 원래부터 알던 상식이 됩니다. "새로 시작"은 세계지도에서 나라와 사건을 골라 3D 현장으로 갑니다([3D 현장](docs/dev/site.md)). 지금 열리는 사건은 「부정행위」입니다(서울의 사건 핀). 예전 방식(매체 경영과 제1장 「이미 찍힌 문장」)은 새로 시작 창에서 고릅니다.
 
 게임 속 인물·기업·기관·언론사와 사건은 모두 허구입니다.
 
@@ -77,7 +77,7 @@ tools/           회귀 지문, 밸런스 봇, 공유 실행과 점검, 에셋 �
 | [Docker 구성과 배포](docs/dev/docker.md) | 컨테이너 구성과 서버 배포 설계안 (구현 전) |
 | [알려진 문제](docs/roadmap/known-issues.md) | 지금 있는 결함과 확인하지 못한 부분 |
 | [향후 개발 계획](docs/roadmap/plan.md) | 할 일의 순서, 제안, 정할 것 |
-| [새 시나리오 「한 문제」](docs/roadmap/scenario-one-question.md) · [사건 지도](docs/roadmap/scenario-one-question-map.html) · [에셋 목록](docs/roadmap/scenario-one-question-assets.md) | 3D 캠페인의 새 시나리오(수능 AI 부정행위 사건). 대부분 제안이며 구현된 것은 없음 (**스포일러**) |
+| [새 시나리오 「부정행위」](docs/roadmap/scenario-one-question.md) · [사건 지도](docs/roadmap/scenario-one-question-map.html) · [에셋 목록](docs/roadmap/scenario-one-question-assets.md) | 3D 캠페인의 새 시나리오(수능 AI 부정행위 사건). 방법만 파헤치는 판이 만들어져 있고, "새로 시작"의 국가 지도에서 들어간다(주소로는 `/site.html?case=onequestion`). 넓은 판은 제안으로 남아 있다 (**스포일러**) |
 | [팀 일정](docs/team-plan.md) · [평가 기준](docs/evaluation.md) | 발표 일정, 평가 항목과 확인 방법 |
 | [브랜치와 PR 운영](CONTRIBUTING.md) · [AI 협업 운영수칙](docs/ai-collaboration.md) · [AI 작업 규칙](AGENTS.md) | 협업 규칙 |
 

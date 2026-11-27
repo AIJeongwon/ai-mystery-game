@@ -64,11 +64,11 @@ public/js/
                notebook(수첩) board(증거판) photos(화면을 잘라 증거 사진으로) sfx(합성 효과음)
                records(조사 방식의 규칙: 검색, 오려 두기, 장부·돈 흐름·답안 대조의 판정. 화면을 모름)
                probe(조사 방식 화면의 공통 틀) probe-web(공개 정보) probe-ledger(장부)
-               probe-flow(금융 시간 띠) probe-answers(답안 대조)
+               probe-flow(금융 시간 띠) probe-answers(답안 대조) probe-blink(깜빡임 읽기) probe-still(정지 화면)
                desk(2D 책상. 옛 캠페인에서 조사 방식 화면을 여는 곳. three.js와 engine을 불러오지 않고, 수첩과 증거판은 그대로 쓴다)
                travel(약도. 장소를 옮긴다. 갈 수 있는 곳과 걸리는 시간은 state가 정한다)
                fx(장소의 공기: 떨어지는 은행잎, 떠다니는 먼지. 규칙과 무관한 꾸밈이다)
-               현장의 내용(조사점, 인물, 열람, 물음, 시한, 연결, 추리, 기록)은 data/sites/에 있다. 지금 있는 것은 옛 3D 캠페인의 데이터다
+               현장의 내용(조사점, 인물, 열람, 물음, 시한, 연결, 추리, 기록)은 data/sites/에 있다. one-question.js가 「부정행위」이고, 나머지는 옛 3D 캠페인의 데이터다
                index.js가 현장 목록(SITES)과 사건 목록(CASES)을 모은다. kind가 "desk"이면 main이 engine 대신 desk를 연다
                save가 같은 현장들은 한 사건이다(옛 데이터의 prologue 네 장소). 상태 하나를 함께 쓰고,
                장소를 옮길 때마다 페이지를 새로 연다. 다음 사건으로는 state.carryInto가 상태를 넘긴다
@@ -87,13 +87,13 @@ tools/         regression balance probe / share share-check guest-preview / proc
 
 ### 현장 취재 모드
 
-`core/store.js`의 `FIELD_CHAPTERS`에 든 장(지금은 옛 3D 캠페인의 `prologue`)에서는 본 게임이 **현장 취재 모드**로 열립니다. `main.js`가 세계의 시계를 돌리지 않고, `ui/fieldwork.js`가 `#screen-game`에 `field`를 붙여 경영 화면을 치웁니다(`css/nation.css`). 세계지도는 `ui/map.js`의 `setField()`로 사건 수와 들어갈 수 있는 나라를 띄우고, 나라를 누르면(`map:country`) `ui/nation.js`의 국가 지도가 열립니다.
+`core/store.js`의 `FIELD_CHAPTERS`에 든 장(지금은 `prologue`. 옛 저장과 맞추려고 둔 이름이고, 지도에 뜨는 사건은 「부정행위」)에서는 본 게임이 **현장 취재 모드**로 열립니다. `main.js`가 세계의 시계를 돌리지 않고, `ui/fieldwork.js`가 `#screen-game`에 `field`를 붙여 경영 화면을 치웁니다(`css/nation.css`). 세계지도는 `ui/map.js`의 `setField()`로 사건 수와 들어갈 수 있는 나라를 띄우고, 나라를 누르면(`map:country`) `ui/nation.js`의 국가 지도가 열립니다.
 
 - 국가 지도는 지도를 그리고 고르게 할 뿐입니다. 어떤 사건이 어디에 있고 어디까지 했는지는 `fieldwork`가 넘겨줍니다(`data/cases.js`의 핀 + 현장의 저장에서 읽은 상태).
 - 시·도 경계는 한 번만 투영해 `Path2D`로 두고, 옮기기와 확대는 변환만 바꿉니다(세계지도와 같은 방식). 둘레의 다른 나라는 세계지도의 자료를 같은 투영으로 흐리게 깝니다.
 - 현장으로 떠나면 페이지가 `/site.html?case=<사건>`으로 바뀝니다. 처음 떠날 때와 "처음부터 다시"일 때만 `&fresh`가 붙고, 현장은 그것을 한 번 쓰고 주소에서 뗍니다(새로 고침해도 진행이 지워지지 않게).
 - 진행 표시는 `G.campaign.flags`의 `nationOpened`, `caseSeen`, `departed`입니다. `prologue` 장은 다음 장으로 넘어가지 않습니다(현장의 결과를 본 게임이 받는 방법이 **미정**입니다). 화면에서 되는 것은 [3D 현장](site.md)의 '본 게임에서 들어가기'에 있습니다.
-- 새 사건을 지도에 올리려면 `data/cases.js`의 `CASE_PINS`에 한 줄을 더합니다. 새 나라의 지도는 `tools/build-admin1.mjs`의 `COUNTRIES`와 `data/cases.js`의 `NATION_MAPS`에 더하고 도구를 다시 돌립니다.
+- 새 사건을 지도에 올리려면 `data/cases.js`의 `CASE_PINS`에 한 줄을 더합니다. `shelved: true`인 핀은 자료만 남고 지도와 속보 띠에 뜨지 않습니다(옛 프롤로그 「시험 전」이 그렇습니다). 한 시·도에는 핀을 하나만 둡니다(시·도를 누르면 그곳의 첫 사건이 열립니다). 새 나라의 지도는 `tools/build-admin1.mjs`의 `COUNTRIES`와 `data/cases.js`의 `NATION_MAPS`에 더하고 도구를 다시 돌립니다.
 
 - 다른 영역에서는 묶음 파일을 가져옵니다(`import { publish } from "../sim/press.js"`). **같은 폴더 안에서는 옆 파일을 직접 가져옵니다**(`sim/press/publish.js`에서 `import { notes } from "./notebook.js"`). 묶음 파일을 가져오면 서로 물립니다.
 - 있는 파일에 함수를 더할 때는 `export`만 붙이면 됩니다(묶음 파일은 `export *`). 폴더에 파일을 새로 만들면 묶음 파일에 한 줄을 더합니다.
