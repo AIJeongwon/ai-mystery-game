@@ -198,8 +198,8 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
   const M = Boolean(B.memo), keyOn = !M || blinkView(def, st, id).keyOwned;
   const canSlide = () => keyOn && !locked();
   // 영상 쪽의 상태 (저장하지 않는다)
-  let pos = 0, playing = false, speed = M ? 8 : 1, raf = 0, last = 0, frameNo = 0, alive = true, scrubbing = false, told = false;
-  let cruise = M ? 8 : 1, resumeAt = null; // 고른 빠르기와, 번쩍임이 지나간 뒤 그 빠르기로 돌아갈 때 (36분을 제 빠르기로 다 보지 않아도 되게)
+  let pos = 0, playing = false, speed = M ? 32 : 1, raf = 0, last = 0, frameNo = 0, alive = true, scrubbing = false, told = false;
+  let cruise = M ? 32 : 1, resumeAt = null; // 고른 빠르기와, 번쩍임이 지나간 뒤 그 빠르기로 돌아갈 때 (36분을 제 빠르기로 다 보지 않아도 되게)
   // 종이 쪽의 상태
   let tool = false, popped = null, drag = null, swallow = false, leftCells = 0, lastNote = "";
   const known = new Set(); // 이번에 본 번쩍임. 띠의 그 칸에 시각이 적힌다.

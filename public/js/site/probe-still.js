@@ -51,7 +51,13 @@ function zoneAt(S, fx, fy) {
     const b = boxOf(z), [lx, ly] = toLocal(b, fx * SW, fy * SH);
     if (Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2 && (!best || z.w * z.h < best.w * best.h)) best = z;
   }
-  return best ? best.id : null;
+  if (best) return best.id;
+  // 놓인 것이 없는 자리라도 문제지 위이면 문제지를 짚은 것이다
+  if (S.paper && S.paperNote) {
+    const b = boxOf(S.paper), [lx, ly] = toLocal(b, fx * SW, fy * SH);
+    if (Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2) return "paper";
+  }
+  return null;
 }
 // 문제지의 줄마다의 높이 (문제지의 제 좌표, 가운데가 0). 줄 위에 놓인 것(line이 적힌 것)의 가운데에 그 줄을 맞춘다.
 function lineYs(S) {

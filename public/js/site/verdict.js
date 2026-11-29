@@ -78,15 +78,24 @@ function memoRight(rule, lines) {
   }
   return true;
 }
+// 카드 뒤의 "+"는 내 메모가 맞게 적혀 있어야 한다는 뜻이고, "?"는 메모가 없거나 맞아야 한다는 뜻이다(틀리게 적은 메모가 있으면 받치지 못한다).
 const cardOk = (def, st, spec) => {
-  const need = spec.endsWith("+"), id = need ? spec.slice(0, -1) : spec;
-  return (c) => c === id && (!need || memoRight(def.report.memoOk?.[id], memoLines(st, id)));
+  const need = spec.endsWith("+"), soft = spec.endsWith("?"), id = need || soft ? spec.slice(0, -1) : spec;
+  return (c) => {
+    if (c !== id) return false;
+    if (!need && !soft) return true;
+    const lines = memoLines(st, id);
+    return (soft && !lines.length) || memoRight(def.report.memoOk?.[id], lines);
+  };
 };
 // 붙인 카드가 그 기준의 카드 묶음을 얼마나 채웠는가: 모두 2, 일부 1, 없음 0
+// rubric.alt: 같은 것을 다른 카드들로 받치는 길. 그 길의 묶음을 모두 채웠을 때만 2로 친다(직접 해 보지 않고 추리로 닿은 길).
 function ruleSupport(def, st, id) {
   const R = def.report.rubric?.[id], cards = ownedCards(st);
   if (!R) return 0;
-  const covered = R.support.filter((g) => g.some((spec) => cards.some(cardOk(def, st, spec)))).length;
+  const coveredIn = (groups) => groups.filter((g) => g.some((spec) => cards.some(cardOk(def, st, spec)))).length;
+  if ((R.alt || []).some((groups) => coveredIn(groups) === groups.length)) return 2;
+  const covered = coveredIn(R.support);
   return covered === R.support.length ? 2 : covered > 0 ? 1 : 0;
 }
 function rulePoint(def, st, point) {
@@ -167,7 +176,11 @@ export function acceptVerdict(def, st, data) {
     const lifted = floor > g.support ? (floor === 2 ? " …다시 맞춰 보니 붙인 카드로 받쳐진다." : " …다시 맞춰 보니 붙인 카드가 얼마쯤은 받친다.") : "";
     points.push({ id: p.id, claim, support: !claim || bare ? 0 : Math.max(g.support, floor), note: String(g.note || "").slice(0, 400) + lifted });
   }
-  return { points, accused: [...new Set(data.accused.map(String).filter((id) => known.has(id)))], summary: String(data.summary || "").slice(0, 600) };
+  // 지목했다고 한 사람은 글에 그 사람을 가리키는 말이 실제로 있어야 한다. 모델이 비슷한 이름(「온결 입시컨설팅」)을 사람(소은결)으로 읽는 일이 있다.
+  const text = reportOf(st).text;
+  // keys는 규칙이 지목을 읽을 때 쓰는 말이고, refs는 여기서만 쓰는 더 느슨한 말이다("행정실 직원", "시험 감독"). 지목인지는 모델이 읽고, 여기서는 그 사람이 글에 나오기는 하는지만 본다.
+  const named = (id) => { const p = def.report.innocents.find((x) => x.id === id); return [...(p?.keys || []), ...(p?.refs || [])].some((k) => text.includes(k)); };
+  return { points, accused: [...new Set(data.accused.map(String).filter((id) => known.has(id) && named(id)))], summary: String(data.summary || "").slice(0, 600) };
 }
 
 // 평가 → 결말. 주장과 근거가 함께 맞아야 '밝혀낸 것'이다.
@@ -223,6 +236,12 @@ export function reviewView(def, st) {
     ending: st.verdict.ending, title: E.title, line: E.line, sub: E.sub, summary: st.verdict.summary, by: st.verdict.by, tally: tally(st.verdict),
     revealed: Boolean(st.flags.replay_done), // 진상은 그날의 장면을 본 뒤에 글로도 보인다
     accused: st.verdict.accused.map((id) => def.report.innocents.find((p) => p.id === id)?.name || id),
+    // 어느 문장을 지목으로 읽었는지 (탓하는 말이 든 문장, 없으면 그 사람이 나온 첫 문장)
+    accusedIn: st.verdict.accused.map((id) => {
+      const p = def.report.innocents.find((x) => x.id === id), S = sentencesOf(reportOf(st).text);
+      const s = !p ? "" : S.find((x) => namedAsCulprit(x, p.keys, def.report)) || S.find((x) => p.keys.some((k) => x.includes(k))) || "";
+      return s.length > 96 ? `${s.slice(0, 95)}…` : s;
+    }).filter(Boolean),
     goal: def.report.goal, text: reportOf(st).text, cards: ownedCards(st).map((id) => viewCard(def, st, id)), rest: def.report.rest || "",
     points: def.report.points.map((p) => {
       const g = (st.verdict.points || []).find((a) => a.id === p.id) || { claim: 0, support: 0, note: "" };

@@ -209,6 +209,8 @@ kbd { font: 600 12.5px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; b
 .s-talk-q { font-family: var(--font-ui); font-size: 12.5px; color: var(--paper-ink-2); }
 .s-talk-q::before { content: "기자  "; font-weight: 700; }
 .s-talk-q i { font-style: normal; color: var(--pencil); margin-right: 6px; }
+.s-talk-beat { margin: 3px 0 2px; font: italic 13px/1.5 var(--font-serif); color: var(--paper-ink-2); animation: s-talk-beat 0.9s ease both; }
+@keyframes s-talk-beat { from { opacity: 0; } }
 .s-talk-a { font-size: 17.5px; line-height: 1.75; }
 .s-talk-a.wait { color: var(--paper-ink-2); animation: s-blink 1s steps(2) infinite; }
 .s-sent { cursor: pointer; background: linear-gradient(transparent 78%, rgba(200, 50, 31, 0.62) 78%, rgba(200, 50, 31, 0.62) 90%, transparent 90%) no-repeat 0 0 / 0% 100%; transition: background-size 0.5s var(--ease); border-radius: 1px; }

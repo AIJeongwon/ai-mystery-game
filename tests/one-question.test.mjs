@@ -818,6 +818,50 @@ test("맞게 물었는데 모델이 말을 꺼내지 않으면 규칙이 대신 
   assert.deepEqual(heardIn(pyeon, ctx("12시험실 화면만 왜 흑백이었어요?", { M1: 1 }), "흑백으로 나온 건 봤습니다. 고장이겠거니 했어요.").map((f) => f.id), ["p2"]);
 });
 
+test("재미 평가에서 고친 것: 글에 없는 사람은 지목이 되지 않고, 추리로 닿은 (나) 줄도 받친다", () => {
+  const pairs = (v) => Object.fromEntries(v.points.map((a) => [a.id, [a.claim, a.support]]));
+  const ans = (accused) => ({ points: R.points.map((p) => ({ id: p.id, claim: 2, support: 2, note: "" })), accused, summary: "" });
+  // 모델이 업체 이름 「온결 입시컨설팅」을 사람(소은결)으로 읽어도, 글에 그 사람이 없으면 지목이 아니다
+  let st = full();
+  write(st, "돔 카메라의 적외선 보조등이 답을 번쩍임으로 보냈다. 온결 입시컨설팅 봉투가 그 연결고리로 보인다.", ["D1"]);
+  assert.deepEqual(acceptVerdict(CASE, st, ans(["eungyeol"])).accused, []);
+  st = full();
+  write(st, "소은결이 태윤과 짜고 렌즈를 넘겨줬다.", ["D1"]);
+  const v = acceptVerdict(CASE, st, ans(["eungyeol"]));
+  assert.deepEqual(v.accused, ["eungyeol"]);
+  submitVerdict(CASE, st, v, "llm");
+  const view = reviewView(CASE, st);
+  assert.deepEqual(view.accused, ["소은결"]);
+  assert.deepEqual(view.accusedIn, ["소은결이 태윤과 짜고 렌즈를 넘겨줬다"], "어느 문장을 그렇게 읽었는지 보여 준다");
+  // 이름 없이 가리킨 지목("행정실 직원")은 모델이 읽은 대로 받는다
+  st = full();
+  write(st, "행정실 직원이 카메라 설정을 바꿔 줬다.", ["D1"]);
+  assert.deepEqual(acceptVerdict(CASE, st, ans(["pyeon"])).accused, ["pyeon"]);
+
+  // 넷째 기준: 펜을 놓아 본 메모가 없어도 정지 화면 + 14번의 세 조건 + 맞게 센 영상이 함께 붙으면 받친다
+  const text = R.sample.text;
+  st = full();
+  delete st.memo.G1;
+  write(st, text, ["G1", "G6", "D1"]);
+  assert.equal(pairs(ruleVerdict(CASE, st)).p_wrong[1], 2);
+  // 세 조건이 적힌 카드가 빠지면 추리의 길이 아니다
+  st = full();
+  delete st.memo.G1;
+  write(st, text, ["G1", "D1"]);
+  assert.ok(pairs(ruleVerdict(CASE, st)).p_wrong[1] < 2);
+  // 영상을 틀리게 세었으면 아니다
+  st = full();
+  delete st.memo.G1;
+  st.memo.D1 = { count: "내가 센 번쩍임: 11:16 1번" };
+  write(st, text, ["G1", "G6", "D1"]);
+  assert.ok(pairs(ruleVerdict(CASE, st)).p_wrong[1] < 2);
+  // 펜을 다른 줄에 놓아 본 메모가 있으면 아니다
+  st = full();
+  st.memo.G1 = { cover: "문제지의 「(가) x는 방정식 x² − 6x + 8 = 0의 해이다.」 줄에 펜을 놓아 보았다" };
+  write(st, text, ["G1", "P1", "D1"]);
+  assert.ok(pairs(ruleVerdict(CASE, st)).p_wrong[1] < 2);
+});
+
 test("논리 감사에서 고친 것: 틀린 메모는 받치지 못하고, 사람의 것을 말한 문장은 지목이 아니다", () => {
   const pairs = (v) => Object.fromEntries(v.points.map((a) => [a.id, [a.claim, a.support]]));
   // 영상에서 한 칸만, 그것도 틀리게 찍은 메모는 영상 카드를 근거로 만들지 못한다

@@ -183,6 +183,13 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     sfx.deep(4);
   }
 
+  // 지목: 누구를, 내 글의 어느 문장에서 그렇게 읽었는지. 방법을 밝히고도 이 한 줄로 기사가 막혔으면 그렇게 적는다.
+  const accusedLines = (V) => !V.accused.length ? [] : [
+    el("p.r-accused", `가담하지 않은 사람을 공범으로 적었다: ${V.accused.join(", ")}`),
+    ...V.accusedIn.map((s) => el("p.r-accused-in", `「${s}」`)),
+    V.tally.proven >= V.tally.total - 1 ? el("p.r-accused-in.r-accused-but", "방법은 밝혀냈다. 이 한 줄 때문에 기사가 나가지 못했다.") : null,
+  ];
+
   // ── 낸 뒤: 결말, 그리고 진상을 본 뒤의 첨삭 ──
   function drawEnding() {
     const V = reviewView(def, st);
@@ -193,7 +200,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       el("i.r-rule"),
       el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
       el("p.r-endsub", V.sub),
-      V.accused.length ? el("p.r-accused", `가담하지 않은 사람을 지목했다: ${V.accused.join(", ")}`) : null,
+      ...accusedLines(V),
       el("p.r-endnote", "무엇을 밝혔고 무엇이 모자랐는지는, 그날 있었던 일을 본 뒤에 적힌다.")));
     layer.classList.add("ended");
     bar.replaceChildren(el("span.r-hint", V.by === "llm" ? "" : "AI에 연결되지 않아 규칙으로 평가했다."), el("button.r-btn.go", { onclick: () => close("reveal") }, "그날 있었던 일을 본다"));
@@ -204,9 +211,9 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     left.replaceChildren(el("div.r-result",
       el("em", def.caseTitle),
       el("h2", V.title),
-      el("p.r-tally", el("b", `${V.tally.proven}`), ` / ${V.tally.total}`, el("small", "근거로 밝혀낸 것")),
-      el("p.r-tally2", `맞힌 것 ${V.tally.right} · 근거가 일부라도 받친 것 ${V.tally.fair}`),
-      V.accused.length ? el("p.r-accused", `가담하지 않은 사람을 지목했다: ${V.accused.join(", ")}`) : null,
+      el("p.r-tally", el("b", `${V.tally.proven}`), ` / ${V.tally.total}`, el("small", "글과 근거가 함께 선 것")),
+      el("p.r-tally2", `글로 밝힌 것 ${V.tally.right} · 그 가운데 근거가 모자란 것 ${V.tally.right - V.tally.proven}`),
+      ...accusedLines(V),
       V.summary ? el("div.r-quote", el("b", R.to), el("p", V.summary)) : el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
       el("p.r-legend", el("span", "글 ", STARS[2], " 밝혔다"), el("span", "근거 ", STARS[2], " 받친다"), el("span", STARS[1], " 일부"), el("span", STARS[0], " 아니다")),
       V.by === "llm" ? null : el("p.r-endnote", "AI에 연결되지 않아 규칙으로 평가했다.")));

@@ -14,6 +14,12 @@ const eul = (word) => {
   return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "를" : "을";
 };
 
+// 이/가
+const iGa = (word) => {
+  const last = [...String(word)].reverse().find((c) => c >= "가" && c <= "힣");
+  return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "가" : "이";
+};
+
 export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
   const W = npc.phone ? { show: "보낸다", things: "보낼 것", leave: "전화를 끊는다 (Esc)", none: "아직 보낼 것이 없다", ask: "이것을 보내며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" }
     : { show: "내민다", things: "내밀 것", leave: "물러난다 (Esc)", none: "아직 내밀 것이 없다", ask: "이것을 내밀며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" };
@@ -67,6 +73,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
   function drawEntry(entry, typed) {
     const box = el("div.s-talk-entry");
     if (entry.q) box.append(el("p.s-talk-q", entry.shown?.length ? el("i", (def.report ? entry.shown.map(titleOf) : entry.shown).join(" · ")) : null, entry.q));
+    if (entry.beat) box.append(el("p.s-talk-beat", entry.beat));
     const a = el("p.s-talk-a");
     const parts = sentences(entry.a);
     parts.forEach((text, i) => {
@@ -129,7 +136,9 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     input.value = "";
     picked = [];
     drawTray();
-    const entry = { q, shown, a: "…", revealed: [], under: [] };
+    // 내민 것을 받아 보는 한 박자. 무엇을 내밀든 똑같이 적힌다(반응의 차이로 답을 알려 주지 않는다).
+    const beat = !shown.length || !def.report ? "" : npc.phone ? `사진을 보냈다. 전화 너머가 잠깐 조용하다.` : `${npc.name}${iGa(npc.name)} 받아 들고 한참 들여다본다.`;
+    const entry = { q, shown, beat, a: "…", revealed: [], under: [] };
     const pending = drawEntry(entry, false);
     pending.classList.add("wait");
     onGain({ minutes: TALK_MINUTES });

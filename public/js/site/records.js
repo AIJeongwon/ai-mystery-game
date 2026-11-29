@@ -464,7 +464,7 @@ export function stillSpot(def, st, id, zone) {
   if (S.memo) {
     // 짚은 것이 무엇인지만 말한다. 찾아야 할 것이 따로 있지 않다.
     const z = S.zones.find((x) => x.id === zone);
-    return { ok: true, memo: true, zone: z?.id || null, text: z?.note || S.blank || "" };
+    return { ok: true, memo: true, zone: z?.id || null, text: z?.note || (zone === "paper" && S.paperNote) || S.blank || "" };
   }
   if (me.found) return { ok: false, kind: "dup", text: "이미 찾았다. 문제지 위의 사인펜이다." };
   if (zone !== S.spot.need) return { ok: false, kind: "miss", text: S.spot.near?.[zone] || S.spot.miss, hint: countWrong(def, st, `still:${id}`) };
