@@ -12,7 +12,7 @@ import { newSiteState, lockOpen, spotStatus, useSpot, apply, ruleNpcReply, dueBy
 import { peoplePage, factsPage, questionsPage, bookKeys, unasked } from "../public/js/site/reason.js";
 import { probeOpen, probeStatus, probeOf, webSearch, webVisit, webClip, webTerms, ledgerFilter, ledgerView, ledgerMark, ledgerSubmit,
   blinkView, blinkStamp, blinkSlide, blinkSubmit, blinkSlots, stillView, stillSpot, stillCover } from "../public/js/site/records.js";
-import { setText, toggleCard, reportView, reportOf, canSubmit, ruleVerdict, acceptVerdict, endingOf, tally, submitVerdict, reviewView, MAX_CARDS } from "../public/js/site/verdict.js";
+import { setText, toggleCard, reportView, reportOf, canSubmit, ruleVerdict, acceptVerdict, endingOf, tally, submitVerdict, reviewView, supportFloors, MAX_CARDS } from "../public/js/site/verdict.js";
 import { siteVerdictRequest, siteVerdictSystem, SITE_VERDICT_SCHEMA } from "../public/js/llm/tasks/site-verdict.js";
 import { siteNpcSystem, siteNpcTurn } from "../public/js/llm/tasks/site-npc.js";
 import { TASK_LIMITS, WORLD_RULES_TEXT } from "../public/js/llm/prompts.js";
@@ -785,6 +785,42 @@ test("인물 연기 입력: 곁에서 본 것은 이 자리의 것뿐이고, 전
   const tak = siteNpcSystem(S.oq_newsroom, CASE.cast.find((n) => n.id === "tak"), [], st);
   assert.match(tak, /전화 통화다/);
   assert.ok(!tak.includes(`- ${CASE.evidence.G1.title}`));
+});
+
+test("재미 평가 ②에서 고친 것: 지어낸 풀이와 방향 암시를 막고, 태윤은 방법이 아닌 것을 말하고, 채점은 규칙이 확인한 근거를 먼저 받는다", () => {
+  const st = full();
+  const cast = (id) => CASE.cast.find((n) => n.id === id);
+  // 대화 규칙: 목록에 없는 풀이의 결과를 지어내지 않고, 거절에 방향을 붙이지 않는다
+  const sys = siteNpcSystem(S.oq_newsroom, cast("tak"), [], st);
+  assert.match(sys, /계산이나 풀이의 결과도 지어내지 않는다/);
+  assert.match(sys, /거절할 때 까닭이나 방향을 붙이지 않는다/);
+  assert.match(cast("tak").persona, /줄을 짚지 않았으면/);
+  // 문태윤: 방법이 아닌 이야기는 묻는 대로 나오고, 카드가 되지 않는다
+  const ctx = (text) => ({ said: [], text, shown: [], trust: 42, flags: {}, evidence: {} });
+  const says = (text) => cast("taeyun").facts.filter((f) => f.id.startsWith("t_") && (f.rule || []).some((r) => r.ask && r.ask.every((g) => g.some((w) => text.includes(w))))).map((f) => f.id);
+  assert.deepEqual(says("재수하면서 성적은 어땠어요?"), ["t_year"]);
+  assert.deepEqual(says("부모님은 알고 계세요?"), ["t_home"]);
+  assert.deepEqual(says("글을 올린 그날 밤에는요?"), ["t_night"]);
+  assert.deepEqual(says("시험 끝나고 기분이 어땠어요?"), ["t_exam"]);
+  assert.deepEqual(says("앞으로 어떻게 할 거예요?"), ["t_now"]);
+  assert.deepEqual(says("렌즈를 끼고 본 거죠?"), [], "방법을 묻는 말에는 열리지 않는다");
+  assert.ok(cast("taeyun").facts.filter((f) => f.id.startsWith("t_")).every((f) => !f.gives && f.say), "사건의 근거가 아니다");
+  void ctx;
+  // 재현은 그날처럼 불을 켠 채로 보여 준다
+  assert.equal(S.oq_floor3.cines.replay.lit, true);
+  // 채점 요청: 붙인 카드 묶음이 받치는 만큼을 모델에게 먼저 알려 준다
+  write(st, R.sample.text, R.sample.cards);
+  const floors = supportFloors(CASE, st);
+  assert.deepEqual(Object.keys(floors), R.points.map((p) => p.id));
+  assert.ok(Object.values(floors).every((n) => n === 2), "본보기 글의 근거는 넷 다 받친다");
+  const turn = siteVerdictRequest(CASE, { ...reportView(CASE, st), floors }).messages[0].content;
+  assert.match(turn, /붙인 카드를 맞춰 본 결과/);
+  assert.ok(turn.includes("- p_wrong: 2"));
+  assert.ok(!siteVerdictRequest(CASE, reportView(CASE, st)).messages[0].content.includes("맞춰 본 결과"), "넘기지 않으면 적지 않는다");
+  const bare = begin();
+  apply(bare, { evidence: Object.keys(CASE.evidence) });
+  write(bare, R.sample.text, []);
+  assert.ok(!siteVerdictRequest(CASE, { ...reportView(CASE, bare), floors: supportFloors(CASE, bare) }).messages[0].content.includes("맞춰 본 결과"), "받치는 것이 없으면 적지 않는다");
 });
 
 test("맞게 물었는데 모델이 말을 꺼내지 않으면 규칙이 대신 말한다", () => {

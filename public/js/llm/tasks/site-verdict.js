@@ -63,7 +63,9 @@ ${R.innocents.map((p) => `- [${p.id}] ${p.name}`).join("\n")}
 const cardLine = (c) => `· ${c.title} (${c.kind}): ${c.text}${c.memo?.length ? `\n  내 메모: ${c.memo.join(" / ")}` : ""}`;
 // view: site/verdict.js의 reportView(def, st)
 export function siteVerdictTurn(view) {
-  return `[플레이어가 낸 추리] 목표: ${view.goal}\n${view.text.trim() || "(쓰지 않았다)"}\n\n[붙인 근거]\n${view.cards.length ? view.cards.map(cardLine).join("\n") : "· (없다)"}`;
+  const floors = Object.entries(view.floors || {}).filter(([, n]) => n > 0);
+  const known = floors.length ? `\n\n[붙인 카드를 맞춰 본 결과] 아래 기준은 붙인 카드 묶음이 이만큼 받친다는 것이 이미 확인됐다(2 = 충분하다, 1 = 일부). 그 기준을 글이 밝혔으면(claim 1 이상) support를 이 값보다 낮게 매기지 않고, note도 그에 맞게 쓴다: 받쳐진다고 확인된 것을 "근거가 없다", "네 추론이다"라고 쓰지 않는다.\n${floors.map(([id, n]) => `- ${id}: ${n}`).join("\n")}` : "";
+  return `[플레이어가 낸 추리] 목표: ${view.goal}\n${view.text.trim() || "(쓰지 않았다)"}\n\n[붙인 근거]\n${view.cards.length ? view.cards.map(cardLine).join("\n") : "· (없다)"}${known}`;
 }
 
 export function siteVerdictRequest(def, view) {

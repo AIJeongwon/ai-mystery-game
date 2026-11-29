@@ -54,6 +54,10 @@ export function reportView(def, st) {
     written: r.text.trim().length >= MIN_TEXT, sent: reportSent(st), here: !def.report.where || st.at === def.report.where,
   };
 }
+// 붙인 카드 묶음이 기준마다 받치는 만큼 (모델에게 미리 알려 주어, 첨삭이 점수와 어긋나지 않게 한다)
+export function supportFloors(def, st) {
+  return Object.fromEntries(def.report.points.map((p) => [p.id, ruleSupport(def, st, p.id)]));
+}
 // 낼 수 있는가: 받는 사람이 있는 곳에서, 쓴 다음에, 한 번만
 export function canSubmit(def, st) {
   const v = reportView(def, st);

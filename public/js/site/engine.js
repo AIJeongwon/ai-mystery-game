@@ -181,6 +181,8 @@ export async function createSite(root, def, opts = {}) {
   };
   const solid = (sp) => ((sp.material.depthTest = true), (sp.material.depthWrite = false), sp); // 벽 너머로는 비치지 않는다
   let irSprite = null, glint = null;
+  let cineLit = false; // 재현 장면: 그날처럼 전등을 켠 채로 보여 준다 (def.cines[id].lit)
+  let contactSeen = null; // 이미 알린 연락처
   let irPulse = null, cineIr = false; // 재현 장면: 답 번호만큼 깜빡인다 (glint가 있으면 등 대신 비친 빛이 깜빡인다)
   if (IR && nodes[IR.node]) {
     irSprite = IR.legacy ? glow([[0, "rgba(255,255,255,1)"], [0.25, "rgba(200,130,255,0.9)"], [1, "rgba(120,40,255,0)"]])
@@ -532,9 +534,20 @@ export async function createSite(root, def, opts = {}) {
     hud.setQuestion(q, RV ? [0, 0] : questionProgress(q, st), def.wording?.now);
     hud.setClock(fmtClock(st.minute), spent);
     const items = st.items.map((id) => def.items[id]).filter((it) => it?.tool);
+    noteContacts();
     const extra = [def.probes?.some((p) => p.carry) ? { k: "laptop", key: "N", title: "노트북" } : null, contactsOpen().length ? { k: "contacts", key: "C", title: "연락처" } : null].filter(Boolean);
     hud.setBelt(items, tool, st.holding ? "사다리" : null, { book: bookUnseen(def, st).total, board: def.report ? 0 : boardUnseen(st), nudge: Boolean(q?.board), extra, boardLabel: def.report?.title, bag: def.report ? false : undefined });
     saveSite(st);
+  }
+  // 전화할 수 있는 사람이 새로 생기면 한 줄로 알린다 (누구에게 걸어야 하는지는 말하지 않는다)
+  function noteContacts() {
+    const open = contactsOpen();
+    if (!contactSeen) return void (contactSeen = new Set(open.map((c) => c.npc)));
+    for (const c of open) {
+      if (contactSeen.has(c.npc)) continue;
+      contactSeen.add(c.npc);
+      hud.toast(`연락처에 ${c.who.name}의 번호를 적었다. (C)`, "note", 5200);
+    }
   }
   // 지금 화면을 사진으로 남긴다. 말(진술)과 추론은 찍을 것이 없다.
   function snap(id, zoom = 1.3, shot = null) {
@@ -836,6 +849,10 @@ export async function createSite(root, def, opts = {}) {
     for (const n of C.hide || []) if (nodes[n]) nodes[n].visible = false;
     if (C.hideNpcs) for (const npc of npcs) npc.root.visible = false;
     cineIr = true;
+    if (C.lit) {
+      cineLit = true;
+      lightNow.lamp = -1;
+    }
     for (const e of irList) e.violet.visible = e.red === irSprite ? false : (e.red.visible = false);
     let first = true;
     for (const step of C.steps) {
@@ -873,6 +890,10 @@ export async function createSite(root, def, opts = {}) {
     }
     // 방을 원래대로
     cineIr = false;
+    if (cineLit) {
+      cineLit = false;
+      lightNow.lamp = -1;
+    }
     irPulse = null;
     cineDrift = 0;
     if (glint) scene.remove(glint);
@@ -1336,7 +1357,7 @@ export async function createSite(root, def, opts = {}) {
     sun.intensity = (L.sun?.intensity ?? 2) * lightNow.sun;
     scene.background.copy(NIGHT).lerp(DUSK, lightNow.sky);
     // 전등: L.lampOff 깃발이 서 있으면 꺼진다 (스위치). 해가 지고 불까지 끄면 방이 캄캄해진다.
-    const lampWant = L.lampOff && st.flags[L.lampOff] ? 0.07 : 1; // 캄캄해도 책상 줄은 보인다 (큰 화면에서 꺼진 화면처럼 보이지 않게)
+    const lampWant = !cineLit && L.lampOff && st.flags[L.lampOff] ? 0.07 : 1; // 캄캄해도 책상 줄은 보인다 (큰 화면에서 꺼진 화면처럼 보이지 않게)
     lightNow.lamp += (lampWant - lightNow.lamp) * (lightNow.lamp < 0 ? 1 : Math.min(1, dt * 6));
     if (lightNow.lamp < 0) lightNow.lamp = lampWant;
     const roomK = 0.07 + 0.93 * Math.max(lightNow.lamp, lightNow.sky * 0.75);

@@ -99,7 +99,8 @@ button.r-chip:hover { border-color: var(--pencil); }
 .r-ending .r-quote { max-width: 520px; padding: 18px 22px; }
 .r-ending .r-quote p { font-size: 20px; }
 .r-endsub { margin: 24px auto 0; max-width: 540px; font-size: 16.5px; line-height: 1.75; word-break: keep-all; }
-.r-endnote { margin-top: 18px; font: 12.5px var(--font-ui); color: var(--paper-ink-2); }
+.r-endtally { margin-top: 20px; font: 700 14px var(--font-ui); letter-spacing: 0.04em; color: var(--paper-ink); }
+.r-endnote { margin-top: 10px; font: 12.5px var(--font-ui); color: var(--paper-ink-2); }
 .r-accused { margin-top: 14px; font: 600 13.5px var(--font-ui); color: #b3301c; }
 .r-accused-in { margin: 6px auto 0; max-width: 520px; font: 15px/1.6 var(--font-serif); color: var(--paper-ink); opacity: 1; word-break: keep-all; }
 .r-accused-in.r-accused-but { margin-top: 10px; font-weight: 700; }

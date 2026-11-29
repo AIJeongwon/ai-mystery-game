@@ -5,7 +5,7 @@
 // 규칙은 site/verdict.js, 평가 요청은 llm/tasks/site-verdict.js. 이 파일은 종이 위에 옮길 뿐이다.
 import { el } from "./hud.js";
 import { fmtClock, viewCard } from "./state.js";
-import { reportView, setText, toggleCard, canSubmit, submitVerdict, acceptVerdict, reviewView, coverage, MAX_CARDS, MAX_TEXT } from "./verdict.js";
+import { reportView, setText, toggleCard, canSubmit, submitVerdict, acceptVerdict, reviewView, coverage, supportFloors, MAX_CARDS, MAX_TEXT } from "./verdict.js";
 import { ask, llm } from "../llm/api.js";
 import { siteVerdictRequest } from "../llm/tasks/site-verdict.js";
 import { sfx } from "./sfx.js";
@@ -158,7 +158,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     const waitEnd = () => (clearInterval(waitTimer), waiting.remove());
     let graded = null;
     if (llm.online) {
-      const req = siteVerdictRequest(def, reportView(def, st));
+      const req = siteVerdictRequest(def, { ...reportView(def, st), floors: supportFloors(def, st) });
       let r = await ask({ ...req, retries: 0 });
       if (r.ok) graded = acceptVerdict(def, st, r.data);
       if (!graded && llm.online) { // 한 번 더: 생각을 끄고 묻는다 (답이 잘리지 않는다)
@@ -201,6 +201,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
       el("p.r-endsub", V.sub),
       ...accusedLines(V),
+      el("p.r-endtally", `글로 밝힌 것 ${V.tally.right} / ${V.tally.total} · 근거까지 선 것 ${V.tally.proven}`),
       el("p.r-endnote", "무엇을 밝혔고 무엇이 모자랐는지는, 그날 있었던 일을 본 뒤에 적힌다.")));
     layer.classList.add("ended");
     bar.replaceChildren(el("span.r-hint", V.by === "llm" ? "" : "AI에 연결되지 않아 규칙으로 평가했다."), el("button.r-btn.go", { onclick: () => close("reveal") }, "그날 있었던 일을 본다"));

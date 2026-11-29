@@ -8,7 +8,7 @@
 |---|---|---|
 | `npm run check` | 아래 셋을 차례로 실행 | 없음 |
 | `npm run lint` | ESLint. 가져오기 누락(`no-undef`), 겹친 열쇠, 안 쓰는 변수. 형식은 보지 않음 | 없음 |
-| `npm test` | 시험 130종(알려진 문제 2종 포함) | 없음 |
+| `npm test` | 시험 131종(알려진 문제 2종 포함) | 없음 |
 | `npm run regress` | 회귀 지문을 기준선과 견줌 | 없음 |
 | `node tools/balance.mjs 45` | 자동 플레이 봇으로 45일. 오류 없이 끝나는지와 경제 곡선 | 없음 |
 | `node tools/share-check.mjs` | 접속 코드·한도·파일 보호 19항목 ([서버와 공유](server.md)) | 필요 (열 번쯤 호출) |

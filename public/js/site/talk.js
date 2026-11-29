@@ -14,6 +14,12 @@ const eul = (word) => {
   return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "를" : "을";
 };
 
+// 내민 것을 받아 보는 한 줄. 내민 카드나 인물과 상관없이 차례대로 돌려 쓴다.
+const BEATS = {
+  face: ["받아 들고 한참 들여다본다.", "받아서 말없이 본다.", "건네받아 천천히 살펴본다."],
+  phone: ["사진을 보냈다. 전화 너머가 잠깐 조용하다.", "사진을 보냈다. 잠깐 말이 끊긴다.", "사진을 보냈다. 저쪽에서 화면을 들여다보는 기척이 난다."],
+};
+let beats = 0;
 // 이/가
 const iGa = (word) => {
   const last = [...String(word)].reverse().find((c) => c >= "가" && c <= "힣");
@@ -137,7 +143,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     picked = [];
     drawTray();
     // 내민 것을 받아 보는 한 박자. 무엇을 내밀든 똑같이 적힌다(반응의 차이로 답을 알려 주지 않는다).
-    const beat = !shown.length || !def.report ? "" : npc.phone ? `사진을 보냈다. 전화 너머가 잠깐 조용하다.` : `${npc.name}${iGa(npc.name)} 받아 들고 한참 들여다본다.`;
+    const beat = !shown.length || !def.report ? "" : npc.phone ? BEATS.phone[beats++ % BEATS.phone.length] : `${npc.name}${iGa(npc.name)} ${BEATS.face[beats++ % BEATS.face.length]}`;
     const entry = { q, shown, beat, a: "…", revealed: [], under: [] };
     const pending = drawEntry(entry, false);
     pending.classList.add("wait");
