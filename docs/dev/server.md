@@ -30,13 +30,13 @@
 
 **`GET /api/health`** 내 PC에서 부르면 LLM 사용 가능 여부, 모델, 호출 통계, 한도와 오늘 사용량을 돌려줍니다. 바깥에서 부르면 사용 가능 여부와 까닭(`reason`)만 돌려줍니다: `need_code`, `bad_code`, `locked`, `share_off`, `budget`, `quota`, `rate_limit`, `null`(사용 가능).
 
-**`POST /api/llm`** 요청 본문은 512KB 이하의 JSON입니다. 모델과 effort는 요청으로 바꿀 수 없습니다. Claude API 호출은 동시에 8건까지이고 넘치면 줄을 섭니다. SDK는 두 번까지 다시 시도하고 90초에 포기합니다.
+**`POST /api/llm`** 요청 본문은 512KB 이하의 JSON입니다. `Content-Type`이 `application/json`이 아니면 415로 거절하고, 내 PC에서 온 요청은 `Origin`이 있으면 `Host`와 같아야 합니다(아니면 403). 사용자가 연 다른 사이트가 브라우저를 시켜 이 주소를 부르는 것을 막으려는 것입니다(`crossSite`). 모델과 effort는 요청으로 바꿀 수 없습니다. Claude API 호출은 동시에 8건까지이고 넘치면 줄을 섭니다. SDK는 두 번까지 다시 시도하고 90초에 포기합니다.
 
 | 필드 | 내용 |
 |---|---|
 | `task`, `schema` | 작업 이름과 JSON 스키마. 바깥 접속자는 `server/tasks.js`의 여섯 작업만 쓸 수 있고 스키마가 반드시 있어야 함 |
 | `system`, `messages` | 시스템 프롬프트(4만 자까지), `{role, content}` 배열(최근 40개, 각 2만 4천 자까지) |
-| `maxTokens` | 출력 상한. 바깥 접속자는 작업별 상한으로, 내 PC는 16,000으로 깎임 |
+| `maxTokens` | 출력 상한. 이름이 있는 작업은 작업별 상한으로(내 PC도 같다), 내 PC의 그 밖의 작업은 16,000으로 깎임 |
 | `thinking`, `cache` | `true`면 사고를 `adaptive`로(아니면 끔) / 시스템 프롬프트에 프롬프트 캐시 적용 |
 
 | 응답 | 상태 | 본문 |
