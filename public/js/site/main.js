@@ -2,12 +2,26 @@
 //   /site.html?case=prologue  여러 장소를 오가는 사건. 저장이 있으면 마지막에 있던 장소에서 잇는다.
 //   &carry=prologue  앞 사건의 저장을 이 현장의 처음 상태에 얹는다 (프롤로그 → 제1장)
 //   &blockout  블록아웃 glb로 연다      &stats  프레임·삼각형·내려받은 크기를 띄운다      &fresh  저장을 지우고 처음부터
+//   &dev  개발자 치트를 켠다 (이 브라우저에 기억된다. ` 키로 판을 연다)   &stage=<id>  치트 단계에서 바로 연다 (dev가 켜져 있을 때)
 import { SITES, CASES } from "../data/sites/index.js";
 import { checkHealth } from "../llm/api.js";
-import { loadSaved, carryInto, saveSite, clearSite } from "./state.js";
+import { loadSaved, carryInto, saveSite, clearSite, saveKeyOf } from "./state.js";
 import { loadPhotos, savePhotos } from "./photos.js";
+import { cheatOn, setCheat, siteUrl } from "./cheat-panel.js";
+import { buildStage } from "./cheat.js";
 
 const q = new URLSearchParams(location.search);
+if (q.has("dev") || q.has("cheat")) setCheat(true);
+// 치트 단계로 바로 연다: 그 단계의 상태를 저장하고 그 장소로 간다
+if (q.has("stage") && cheatOn()) {
+  const base = CASES[q.get("case")]?.def || SITES[q.get("site")];
+  const built = base && buildStage(base, q.get("stage"));
+  if (built) {
+    saveSite(built);
+    location.replace(siteUrl(built.at));
+    await new Promise(() => {}); // 새 주소가 열릴 때까지 아무것도 하지 않는다
+  }
+}
 const kase = CASES[q.get("case")];
 const fresh = q.has("fresh");
 if (kase && fresh) {
@@ -36,6 +50,10 @@ try {
   if (def.kind === "desk") window.__site = await (await import("./desk.js")).createDesk(root, def, { fresh });
   else window.__site = await (await import("./engine.js")).createSite(root, def, { stats: q.has("stats"), blockout: q.has("blockout"), fresh });
   loading?.remove();
+  if (cheatOn() && window.__site?.refresh) {
+    const sites = Object.values(SITES).filter((s) => s.kind !== "desk" && saveKeyOf(s) === saveKeyOf(def)).map((s) => ({ id: s.id, title: s.title }));
+    window.__cheat = (await import("./cheat-panel.js")).installCheat({ api: window.__site, sites });
+  }
 } catch (e) {
   console.error(e);
   if (loading) loading.textContent = `현장을 열지 못했다: ${e?.message || e}`;

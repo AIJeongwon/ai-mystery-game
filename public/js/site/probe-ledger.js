@@ -63,17 +63,18 @@ export function openLedger({ root, def, st, id, save = () => {}, spent = 0 }) {
       v.rows.length ? null : el("tr.l-empty", el("td", { colspan: String(v.columns.length + 1) }, "이 조건에 맞는 줄이 없다."))));
     put(foot,
       el("span", `${v.total}줄 가운데 ${v.shown}줄`, v.marks.length ? el("b", ` · 짚은 줄 ${v.marks.length}`) : null),
-      v.done ? el("span.l-done", "카드로 만들었다") : el("button.l-submit", { disabled: !v.marks.length || null, onclick: () => submit() }, "짚은 줄을 오려 둔다"));
+      v.memo ? el("button.l-submit", { disabled: !v.marks.length && !v.noted ? true : null, onclick: () => submit() }, v.marks.length || !v.noted ? "짚은 줄을 수첩에 적어 둔다" : "적어 둔 것을 지운다")
+        : v.done ? el("span.l-done", "카드로 만들었다") : el("button.l-submit", { disabled: !v.marks.length || null, onclick: () => submit() }, "짚은 줄을 오려 둔다"));
     const hidden = v.marks.filter((m) => !v.rows.some((x) => x.row.id === m));
     put(noteEl,
-      el("h5", "찾을 것"), el("p.l-ask", L.prompt),
+      el("h5", v.memo ? "이 자료" : "찾을 것"), el("p.l-ask", L.prompt),
       el("h5", "짚은 줄"),
       v.marks.length ? el("ul.l-marks", v.marks.map((m) => {
         const row = L.rows.find((x) => x.id === m);
         return el("li", { onclick: () => mark(m), title: "누르면 지운다" }, L.columns.slice(0, 3).map((c) => cellText(c, row)).filter(Boolean).join(" · "));
       })) : el("p.l-dim", "줄을 누르면 붉은 색연필로 짚는다. 다시 누르면 지운다."),
       hidden.length ? el("p.l-dim", `짚은 줄 가운데 ${hidden.length}줄은 지금 걸러져 보이지 않는다.`) : null,
-      el("p.l-dim.l-rule", "틀려도 시간은 들지 않는다. 까닭만 듣는다."));
+      v.memo ? (v.noted ? [el("h5", "수첩에 적어 둔 것"), el("p.l-ask", v.noted)] : null) : el("p.l-dim.l-rule", "틀려도 시간은 들지 않는다. 까닭만 듣는다."));
     F.clock();
   }
   function act(fn, sound = "type") {
@@ -92,6 +93,10 @@ export function openLedger({ root, def, st, id, save = () => {}, spent = 0 }) {
   }
   function submit() {
     const res = ledgerSubmit(def, st, id);
+    if (res.memo) {
+      F.noted(res.text);
+      return draw();
+    }
     if (!res.ok) {
       bad = res.rows || [];
       F.miss(res);

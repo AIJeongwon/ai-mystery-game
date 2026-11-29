@@ -483,13 +483,19 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
         } }, card ? ev(card).title : ded.slots[part.slot].label));
     }
     const full = slots.every((s) => me.slots[s]);
+    // 다시 그려도 같은 추리면 넘겨 읽던 자리를 잇는다 (아래쪽 빈칸에 카드를 넣을 때 위로 튀지 않게)
+    const keep = sheetEl.dataset.ded === ded.id ? sheetEl.querySelector(".b-sh-body")?.scrollTop || 0 : 0;
+    const notes = !me.solved && sheetNotes.length ? el("ul.b-sh-notes", sheetNotes.map((x) => el("li", el("b", `✕ ${ded.slots[x.slot].label}`), ` ${x.text}`))) : null;
+    const body = el("div.b-sh-body", text, notes);
     put(sheetEl,
       el("div.b-sh-head", el("em", `추리 ${ded.no}`), el("b", ded.title), me.solved ? el("i.b-sh-ok", "맞았다") : el("span", "빈칸에 카드를 끌어다 끼운다"),
         open.length > 1 ? el("span.b-sh-tabs", open.map((d) => el(`button${d === ded ? ".on" : ""}${dedState(st, d.id).solved ? ".ok" : ""}`, { title: d.title, onclick: () => { sheetPick = d.id; sheetNotes = []; sfx.paper(); drawSheet(); } }, d.no))) : null),
-      text,
+      body,
       me.solved ? null : el("div.b-sh-foot",
         el("button.b-sh-check", { disabled: !full || null, onclick: () => check(ded) }, "맞춰 본다"),
-        el("small", sheetNotes.length ? sheetNotes.map((x) => `✕ ${ded.slots[x.slot].label}: ${x.text}`).join("  ") : `틀리면 게임 속 ${ded.wrongMinutes}분이 흐른다`)));
+        el("small", sheetNotes.length ? `✕ 틀린 칸이 ${sheetNotes.length}개다. 까닭은 문장 아래에 적혔다` : `틀리면 게임 속 ${ded.wrongMinutes}분이 흐른다`)));
+    sheetEl.dataset.ded = ded.id;
+    body.scrollTop = keep;
     sheetEl.classList.toggle("solved", me.solved);
     if (me.solved && typeset) for (let i = 0; i < n; i += 3) setTimeout(() => sfx.type(), i * 34);
   }
@@ -502,6 +508,7 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
       locked = true;
       sheetPick = ded.id; // 활자가 되는 동안에는 이 문장을 그대로 둔다
       drawSheet(true);
+      sheetEl.querySelector(".b-sh-body").scrollTop = 0; // 활자는 첫 줄부터 읽는다
       drawBar();
       save();
       await sleep(res.sentence.length * 34 + 350);
@@ -513,6 +520,8 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
     sheetNotes = Object.entries(res.slots).filter(([, r]) => !r.ok).map(([slot, r]) => ({ slot, text: r.text }));
     sfx.wrong();
     drawSheet();
+    const body = sheetEl.querySelector(".b-sh-body");
+    body.scrollTop = body.scrollHeight; // 틀린 까닭이 문장 아래에 붙었다
     drawBar(res.minutes);
     drawStrip();
     if (res.hint) slip(MAIN_W - SHEET_W / 2, mainH() - 26, `수첩의 '${def.wording?.tab || "물음"}'에 실마리가 하나 적혔다.`, "hint", 4200);
@@ -577,6 +586,28 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
     const slot = under(e, ".b-slot"), inStrip = Boolean(under(e, ".b-strip"));
     for (const s of sheetEl.querySelectorAll(".b-slot")) s.classList.toggle("aim", s === slot);
     stripEl.classList.toggle("aim", inStrip && !slot);
+    // 끄는 카드가 원고지 글의 위·아래 끝에 머물면 넘긴다 (가려진 빈칸에도 넣을 수 있게)
+    const body = under(e, ".b-sh-body"), r = body?.getBoundingClientRect(), edge = 26 * k;
+    const dir = !body ? 0 : e.clientY < r.top + edge ? -1 : e.clientY > r.bottom - edge ? 1 : 0;
+    if (dir && !edgeDir) {
+      edgeT = performance.now();
+      requestAnimationFrame(edgeScroll);
+    }
+    edgeDir = dir;
+  }
+  let edgeDir = 0, edgeT = 0;
+  function edgeScroll(t) {
+    const body = sheetEl.querySelector(".b-sh-body");
+    if (drag?.kind !== "card" || !edgeDir || !body) return void (edgeDir = 0);
+    body.scrollTop += edgeDir * clamp(t - edgeT, 0, 50) * 0.3; // 1초에 300, 원고지 줄로 아홉 줄쯤
+    edgeT = t;
+    requestAnimationFrame(edgeScroll);
+  }
+  // 카드를 끄는 동안의 휠은 끄는 카드에 걸린다. 원고지 위라면 글을 넘긴다
+  function onWheel(e) {
+    if (drag?.kind !== "card") return;
+    const body = under(e, ".b-sh-body");
+    if (body) body.scrollTop += e.deltaY * (e.deltaMode === 1 ? 34 : 1);
   }
   function onUp(e) {
     if (!drag) return;
@@ -681,6 +712,7 @@ export function openBoard({ root, def, st, photos = {}, save = () => {} }) {
   }
 
   main.addEventListener("pointerdown", onDown);
+  layer.addEventListener("wheel", onWheel, { passive: true });
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("keydown", onKey, true);

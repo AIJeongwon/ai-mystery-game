@@ -16,6 +16,8 @@ import { openTalk } from "./talk.js";
 import { startAmbience } from "./ambience.js";
 import { openNotebook } from "./notebook.js";
 import { openBoard } from "./board.js";
+import { openReport } from "./report.js";
+import { reportView } from "./verdict.js";
 import { primeBook, bookUnseen, boardUnseen } from "./reason.js";
 import { probeOf, probeStatus, probeOpen } from "./records.js";
 import { openWeb } from "./probe-web.js";
@@ -151,8 +153,12 @@ export async function createSite(root, def, opts = {}) {
 
   // 눈에 보이지 않는 빛 (휴대폰 화면이나 렌즈 너머에서만 보인다: 레이어 1)
   // def.ir: { node, when, size, ring } — 없으면 예전처럼 fx_ir_point를 쓴다
-  const IR = def.ir || (nodes.fx_ir_point ? { node: "fx_ir_point", legacy: true } : null);
-  const glow = (stops, ring = false) => {
+  // 여러 개면 배열로 적는다: [{ id, node, when, size, ring, box:[minX,minZ,maxX,maxZ], range }]. 첫째가 재현 장면에서 깜빡이는 등이다.
+  // 렌즈 너머로는 붉게(레이어 1), 휴대폰 화면으로는 희보랏빛으로(레이어 3) 보인다.
+  const IRS = [].concat(def.ir || []);
+  const IR = IRS[0] || (nodes.fx_ir_point ? { node: "fx_ir_point", legacy: true } : null);
+  const RED_DOT = ["rgba(255,245,235,1)", "rgba(255,70,50,0.9)", "rgba(255,40,30,0)"], VIOLET_DOT = ["rgba(255,255,255,1)", "rgba(205,170,255,0.9)", "rgba(150,90,255,0)"];
+  const glow = (stops, ring = false, dotColor = RED_DOT) => {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -163,9 +169,9 @@ export async function createSite(root, def, opts = {}) {
       // 렌즈 둘레에 빙 둘러 박힌 작은 등들
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2, x = 64 + Math.cos(a) * 30, y = 64 + Math.sin(a) * 30, dot = g.createRadialGradient(x, y, 0, x, y, 9);
-        dot.addColorStop(0, "rgba(255,245,235,1)");
-        dot.addColorStop(0.4, "rgba(255,70,50,0.9)");
-        dot.addColorStop(1, "rgba(255,40,30,0)");
+        dot.addColorStop(0, dotColor[0]);
+        dot.addColorStop(0.4, dotColor[1]);
+        dot.addColorStop(1, dotColor[2]);
         g.fillStyle = dot;
         g.fillRect(x - 9, y - 9, 18, 18);
       }
@@ -186,6 +192,24 @@ export async function createSite(root, def, opts = {}) {
     scene.add(irSprite);
   }
   const irOn = () => Boolean(irSprite) && (IR.legacy ? !st.flags.device_gone && !st.flags.card_pulled : lockOpen(IR.when, st));
+  const redGlow = (src) => solid(src.ring ? glow([[0, "rgba(255,60,40,0.0)"], [0.3, "rgba(255,60,40,0.28)"], [0.62, "rgba(255,50,30,0.2)"], [1, "rgba(255,40,30,0)"]], true)
+    : glow([[0, "rgba(255,250,240,1)"], [0.22, "rgba(255,70,50,0.95)"], [1, "rgba(255,40,30,0)"]]));
+  const violetGlow = (src) => solid(src.ring ? glow([[0, "rgba(200,170,255,0.0)"], [0.3, "rgba(205,175,255,0.3)"], [0.62, "rgba(190,160,255,0.2)"], [1, "rgba(160,120,255,0)"]], true, VIOLET_DOT)
+    : glow([[0, "rgba(255,255,255,1)"], [0.22, "rgba(210,180,255,0.95)"], [1, "rgba(150,90,255,0)"]]));
+  const irList = []; // { src, pos, red, violet, on }
+  for (const [i, src] of IRS.entries()) {
+    const pos = wpos(src.node);
+    if (!pos) continue;
+    const red = i === 0 && irSprite ? irSprite : redGlow(src), violet = violetGlow(src);
+    for (const [sp, layer] of [[red, 1], [violet, 3]]) {
+      sp.position.copy(pos);
+      sp.scale.setScalar(src.size ?? 0.11);
+      sp.layers.set(layer);
+      sp.visible = false;
+      if (sp !== irSprite) scene.add(sp);
+    }
+    irList.push({ src, pos, red, violet, on: false });
+  }
   const pulseOn = (t) => {
     const P0 = 0.62, cycle = irPulse.n * P0 + 1.5, ph = t % cycle;
     return ph < irPulse.n * P0 && ph % P0 < P0 * 0.5;
@@ -281,20 +305,29 @@ export async function createSite(root, def, opts = {}) {
     nodes.sky_backdrop?.traverse((o) => o.isMesh && (skyMat ||= [].concat(o.material)[0]));
     const skyBase = skyMat?.emissiveIntensity ?? 1;
     const DUSK_SKY = new THREE.Color(0x5a6fb5);
+    // 스스로 빛나는 것들: 등기구는 전등을 끄면 꺼지고, 창밖의 먼 건물은 해가 지면 어두워진다
+    const glowOf = (root) => {
+      const out = [];
+      root?.traverse((o) => o.isMesh && [].concat(o.material).forEach((m) => m.emissive && !out.some((x) => x.m === m) && out.push({ m, base: m.emissiveIntensity })));
+      return out;
+    };
+    const lampGlow = glowOf(nodes.lamps), farGlow = glowOf(nodes.far);
     bake = {
-      at: [-1, -1],
-      set(sunF, skyF) {
-        U.lmMix.value.set(gain[0], gain[1] * skyF, gain[2] * sunF);
+      at: [-1, -1, 1],
+      set(sunF, skyF, lampF = 1) {
+        U.lmMix.value.set(gain[0] * lampF, gain[1] * skyF, gain[2] * sunF);
         renderer.toneMappingExposure = (LM.exposure ?? 1) * (1 + (LM.nightGain ?? 0) * (1 - skyF)); // 어두워지면 눈이 익는다
         if (skyMat) {
           skyMat.emissiveIntensity = skyBase * Math.max(0.012, skyF ** 1.6);
           skyMat.emissive.setRGB(1, 1, 1).lerp(DUSK_SKY, 1 - skyF);
         }
-        if (Math.abs(sunF - this.at[0]) + Math.abs(skyF - this.at[1]) > 0.04) this.capture(sunF, skyF);
+        for (const x of lampGlow) x.m.emissiveIntensity = x.base * Math.max(0.004, lampF ** 2.2); // 꺼진 등은 빛을 내지 않는다
+        for (const x of farGlow) x.m.emissiveIntensity = x.base * Math.max(0.05, skyF ** 1.4);
+        if (Math.abs(sunF - this.at[0]) + Math.abs(skyF - this.at[1]) + Math.abs(lampF - this.at[2]) > 0.04) this.capture(sunF, skyF, lampF);
       },
       // 방 한가운데에서 붙박이만 찍어, 가구와 인물이 받을 빛으로 쓴다
-      capture(sunF, skyF) {
-        this.at = [sunF, skyF];
+      capture(sunF, skyF, lampF = 1) {
+        this.at = [sunF, skyF, lampF];
         const hidden = [];
         for (const o of [...scene.children, ...level.children]) {
           if (o === level || o === cubeCam || keep.has(o) || !o.visible || o.isLight) continue;
@@ -325,8 +358,21 @@ export async function createSite(root, def, opts = {}) {
 
   // ── 조사점 ──
   const spots = [];
+  const plates = new Map(); // 자리 → 판의 재질들 (밝기는 아래 조명에서 맞춘다)
   for (const s of def.spots) {
-    const pos = wpos(s.node);
+    const pos = s.at ? new THREE.Vector3(...s.at) : wpos(s.node); // at: glb에 자리가 없는 것 (벽의 스위치)
+    if (pos && s.plate && !plates.has(s.at.join())) {
+      // 벽에 붙은 작은 판 하나 (전등 스위치). 조명을 굽는 공간에서도 보이도록 스스로 칠한다.
+      const mats = [{ m: new THREE.MeshBasicMaterial(), base: new THREE.Color(0xd9d5c8) }, { m: new THREE.MeshBasicMaterial(), base: new THREE.Color(0xf4f1e8) }, { m: new THREE.MeshBasicMaterial(), base: new THREE.Color(0x8d897e) }];
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.132, 0.008), mats[2].m);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.125, 0.014), mats[0].m);
+      const knob = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.012), mats[1].m);
+      knob.position.z = 0.008;
+      plate.add(knob, rim);
+      plate.position.copy(pos);
+      scene.add(plate);
+      plates.set(s.at.join(), mats);
+    }
     if (!pos) {
       console.warn("[site] 조사점 자리가 없다:", s.id, s.node);
       continue;
@@ -337,7 +383,7 @@ export async function createSite(root, def, opts = {}) {
   // 같은 자리에 겹친 조사점은 표시를 하나만 쓴다
   const markerAt = new Map();
   for (const s of spots) {
-    const key = s.node || s.id;
+    const key = s.node || (s.at ? s.at.join(",") : s.id);
     if (!markerAt.has(key)) {
       const m = makeMarker();
       m.sprite.position.copy(s.pos);
@@ -479,12 +525,14 @@ export async function createSite(root, def, opts = {}) {
       setBoxEnabled(nav, `npc_${npc.def.id}`, on);
     }
     for (const d of runDeadlines(def, st)) if (d.note) hud.toast(d.note, "warn", 6000);
-    const q = currentQuestion(def, st);
-    hud.setQuestion(q, questionProgress(q, st), def.wording?.now);
+    // 채점하지 않는 사건: '지금 할 일'이 없다. 알아낼 것이 몇 가지인지와, 그 가운데 몇을 내 말로 적어 두었는지만 보인다.
+    const RV = def.report ? reportView(def, st) : null;
+    const q = RV ? (st.verdict ? null : { id: "asks", text: def.report.hud, sub: "수첩(Tab)에 적혀 있다" }) : currentQuestion(def, st);
+    hud.setQuestion(q, RV ? [RV.written, RV.total] : questionProgress(q, st), def.wording?.now);
     hud.setClock(fmtClock(st.minute), spent);
     const items = st.items.map((id) => def.items[id]).filter((it) => it?.tool);
     const extra = [def.probes?.some((p) => p.carry) ? { k: "laptop", key: "N", title: "노트북" } : null, contactsOpen().length ? { k: "contacts", key: "C", title: "연락처" } : null].filter(Boolean);
-    hud.setBelt(items, tool, st.holding ? "사다리" : null, { book: bookUnseen(def, st).total, board: boardUnseen(st), nudge: Boolean(q?.board), extra });
+    hud.setBelt(items, tool, st.holding ? "사다리" : null, { book: bookUnseen(def, st).total, board: def.report ? 0 : boardUnseen(st), nudge: Boolean(q?.board), extra, boardLabel: def.report?.title, bag: def.report ? false : undefined });
     saveSite(st);
   }
   // 지금 화면을 사진으로 남긴다. 말(진술)과 추론은 찍을 것이 없다.
@@ -699,7 +747,7 @@ export async function createSite(root, def, opts = {}) {
   });
   const anims = [];
 
-  // 한 자리에서 몇 가지를 놓아 본다 (감독관을 세 자리에 세워 본다). 고른 것에 따라 보이는 것이 바뀌고, 맞는 것만 카드가 된다.
+  // 한 자리에서 몇 가지를 놓아 본다 (감독관을 세 자리에 세워 본다). 고른 것에 따라 보이는 것이 바뀐다. 무엇을 주는지는 사건 데이터가 정한다.
   async function pickAt(spot) {
     const K = spot.pick;
     handsFree++;
@@ -735,8 +783,14 @@ export async function createSite(root, def, opts = {}) {
     busy = false;
   }
 
+  // 손이 빈 다음에 화면을 연다 (일이 끝난 뒤 수첩이나 추리 노트가 펼쳐진다)
+  function openWhenFree(kind, tries = 0) {
+    if (tries > 150) return;
+    if (busy || !LOOK.has(mode)) return void setTimeout(() => openWhenFree(kind, tries + 1), 200);
+    openOverlay(kind);
+  }
   async function runTriggers() {
-    let leave = null;
+    let leave = null, open = null;
     for (const tr of def.triggers || []) {
       if (st.flags[`trig_${tr.id}`] || !lockOpen(tr.when, st) || (tr.site && tr.site !== def.id)) continue;
       st.flags[`trig_${tr.id}`] = true;
@@ -755,8 +809,10 @@ export async function createSite(root, def, opts = {}) {
       refresh();
       if (tr.cine) await playCine(tr.cine);
       if (tr.goto && tr.goto.unless !== def.id) leave = tr.goto; // 일이 다른 곳에서 이어진다
+      if (tr.open) open = tr.open;
     }
-    if (leave) await depart(leave.site, leave);
+    if (leave) return void (await depart(leave.site, leave));
+    if (open) setTimeout(() => openWhenFree(open), 60);
   }
 
   // ── 재현 장면 ──
@@ -779,6 +835,7 @@ export async function createSite(root, def, opts = {}) {
     for (const n of C.hide || []) if (nodes[n]) nodes[n].visible = false;
     if (C.hideNpcs) for (const npc of npcs) npc.root.visible = false;
     cineIr = true;
+    for (const e of irList) e.violet.visible = e.red === irSprite ? false : (e.red.visible = false);
     let first = true;
     for (const step of C.steps) {
       const e = wpos(step.at), t = wpos(step.look);
@@ -922,6 +979,7 @@ export async function createSite(root, def, opts = {}) {
     npcs: npcs.map((n) => ({ name: n.def.name, x: n.root.position.x, z: n.root.position.z })),
   });
   async function openOverlay(kind, tab) {
+    if (kind === "report") kind = "board"; // 추리 노트는 증거판의 자리에 선다
     if (busy || !LOOK.has(mode)) return;
     busy = true;
     const back = mode, before = st.minute;
@@ -934,7 +992,8 @@ export async function createSite(root, def, opts = {}) {
     try {
       const view = kind === "book"
         ? openNotebook({ root, def, st, tab, map: mapData, photos, save: () => saveSite(st), onChange: () => refresh() })
-        : openBoard({ root, def, st, photos, save: () => saveSite(st) });
+        : def.report ? openReport({ root, def, st, photos, save: () => saveSite(st) })
+          : openBoard({ root, def, st, photos, save: () => saveSite(st) });
       overlay = view.api;
       next = await view;
     } finally {
@@ -943,7 +1002,7 @@ export async function createSite(root, def, opts = {}) {
       busy = false;
     }
     refresh(st.minute - before);
-    if (next === "board") return openOverlay("board");
+    if (next === "board" || next === "book") return openOverlay(next);
     // 판에서 이은 것이 방 안의 일을 일으킨다 (가루와 사다리를 잇자 눈길이 위로 간다)
     busy = true;
     try {
@@ -961,6 +1020,7 @@ export async function createSite(root, def, opts = {}) {
     if (busy || mode !== "walk" || !probe || probeStatus(def, st, probe) === "hidden") return;
     const before = st.minute, res = probeOpen(def, st, id);
     if (!res.ok) return;
+    if (res.fresh?.evidence.length) announce(res.fresh); // 기록 자체가 카드가 됐다
     busy = true;
     walk?.resolve(false);
     walk = null;
@@ -1050,13 +1110,25 @@ export async function createSite(root, def, opts = {}) {
   function updateTools(dt) {
     if (!tool) return;
     const fwd = forward(), eye = eyePos();
-    let aimed = false;
-    if (irOn()) {
+    let aimed = false, src = null;
+    if (irList.length) {
+      // 켜져 있는 빛 가운데 화면 가운데에 가장 가까운 것
+      let best = tool === "phone" ? 0.11 : 0.16;
+      for (const e of irList) {
+        if (!e.on) continue;
+        const dir = tmp.copy(e.pos).sub(eye), dist = dir.length(), a = fwd.angleTo(dir.normalize());
+        if (dist < (e.src.range ?? 8) && a < best) {
+          best = a;
+          src = e.src;
+        }
+      }
+      aimed = Boolean(src);
+    } else if (irOn()) {
       const dir = irSprite.position.clone().sub(eye);
       const dist = dir.length();
       aimed = dist < 6 && fwd.angleTo(dir.normalize()) < (tool === "phone" ? 0.085 : 0.16);
     }
-    const target = spots.find((s) => s.kind === "scan" && (s.tool === tool || s.tools?.includes(tool)) && spotStatus(s, st) === "open");
+    const target = spots.find((s) => s.kind === "scan" && (s.tool === tool || s.tools?.includes(tool)) && spotStatus(s, st) === "open" && (!s.source || s.source === src?.id));
     if (aimed && target && !busy) {
       scan += dt / 1.1;
       if (scan >= 1) {
@@ -1077,13 +1149,13 @@ export async function createSite(root, def, opts = {}) {
     const active = !busy && LOOK.has(mode);
     for (const s of spots) {
       const status = spotStatus(s, st);
-      if (status === "hidden" || !active) continue;
+      if (status === "hidden" || !active || s.secret) continue; // secret: 표시도 이름도 없다. 맞는 도구로 맞추어야만 일어난다
       if (mode === "ladder" && !lockOpen({ flags: ["on_ladder"] }, st)) continue;
       const dist = eye.distanceTo(s.pos);
       if (dist > (s.radius ?? 2.6)) continue;
       if (mode === "ladder" && !s.far && s.kind !== "npc" && !(s.showIf?.flags || []).includes("on_ladder")) continue;
       if (mode === "perch" && !s.far) continue; // 앉은 자리에서는 눈으로 닿는 것만
-      const key = s.node || s.id;
+      const key = s.node || (s.at ? s.at.join(",") : s.id);
       const cur = shown.get(key);
       if (!cur || (cur.status === "done" && status !== "done")) shown.set(key, { s, status, dist });
     }
@@ -1143,6 +1215,8 @@ export async function createSite(root, def, opts = {}) {
     } else if (busy) return;
     else if (e.code === "KeyF" && st.items.includes("phone")) setTool("phone");
     else if (e.code === "KeyF" && toolFor("F")) setTool(toolFor("F").tool);
+    else if (e.code === "KeyG" && toolFor("G")) setTool(toolFor("G").tool);
+    else if (e.code === "KeyT" && def.wait && mode === "walk") waitHere();
     else if (e.code === "KeyN" && mode === "walk" && def.probes?.some((p) => p.carry)) openCarried();
     else if (e.code === "KeyC" && def.contacts) openContacts();
     else if (e.code === "KeyG" && st.items.includes("pen")) setTool("pen");
@@ -1153,6 +1227,35 @@ export async function createSite(root, def, opts = {}) {
     else if (e.code === "KeyL") looking() ? releaseLook() : grabLook();
   };
   const toolFor = (key) => st.items.map((id) => def.items[id]).find((it) => it?.tool && it.key === key) || null;
+  // 시간을 보낸다 (def.wait). 해가 기울고, 시각에 매인 것들이 바뀐다. 무엇이 바뀌는지는 말하지 않는다.
+  async function waitHere() {
+    if (busy) return;
+    busy = true;
+    handsFree++;
+    syncLock();
+    let spent = 0;
+    try {
+      const h = hourOf(st.minute) + (st.minute % 60) / 60, sunset = L.sunset ?? 17.4;
+      const toDusk = h < sunset + 0.6 ? Math.round((sunset + 0.6 - h) * 60) : 0;
+      const o = await choose(root, { prompt: "시간을 보낸다", options: [
+        { id: 30, label: "30분", sub: "" }, { id: 60, label: "1시간", sub: "" },
+        ...(toDusk > 60 ? [{ id: toDusk, label: "해가 질 때까지", sub: fmtClock(st.minute + toDusk) }] : []),
+        { id: null, label: "그만둔다", sub: "" }] });
+      if (o.id) {
+        spent = o.id;
+        await hud.fade(true, 500);
+        apply(st, { minutes: spent });
+        refresh(spent);
+        await sleep(350);
+        await hud.fade(false, 900);
+      }
+    } finally {
+      busy = false;
+      handsFree--;
+      syncLock();
+    }
+    if (spent) await runTriggers();
+  }
   async function openInventory() {
     const list = st.items.map((id) => def.items[id]).filter((it) => it?.inspect);
     if (!list.length || busy) return;
@@ -1220,7 +1323,7 @@ export async function createSite(root, def, opts = {}) {
   // ── 빛: 게임 속 시각을 따른다 ──
   // 시간을 쓰면(살펴보고, 묻고) 해가 기운다. 바뀐 빛은 몇 초에 걸쳐 스며든다.
   const NIGHT = new THREE.Color(0x070a10), DUSK = new THREE.Color(L.skyBg ?? 0xd9b48c);
-  const lightNow = { sun: -1, sky: -1 };
+  const lightNow = { sun: -1, sky: -1, lamp: -1 };
   function updateLight(dt = 0) {
     const h = hourOf(st.minute) + (st.minute % 60) / 60;
     const want = daylight(h, L.sunrise, L.sunset);
@@ -1230,9 +1333,15 @@ export async function createSite(root, def, opts = {}) {
     lightNow.sky += (want.sky - lightNow.sky) * k;
     sun.intensity = (L.sun?.intensity ?? 2) * lightNow.sun;
     scene.background.copy(NIGHT).lerp(DUSK, lightNow.sky);
-    if (bake) return void bake.set(lightNow.sun, lightNow.sky);
+    // 전등: L.lampOff 깃발이 서 있으면 꺼진다 (스위치). 해가 지고 불까지 끄면 방이 캄캄해진다.
+    const lampWant = L.lampOff && st.flags[L.lampOff] ? 0.03 : 1;
+    lightNow.lamp += (lampWant - lightNow.lamp) * (lightNow.lamp < 0 ? 1 : Math.min(1, dt * 6));
+    if (lightNow.lamp < 0) lightNow.lamp = lampWant;
+    const roomK = 0.07 + 0.93 * Math.max(lightNow.lamp, lightNow.sky * 0.75);
+    for (const mats of plates.values()) for (const x of mats) x.m.color.copy(x.base).multiplyScalar(roomK * 0.82);
+    if (bake) return void bake.set(lightNow.sun, lightNow.sky, lightNow.lamp);
     hemi.intensity = (L.ambient ?? 0.6) * (0.35 + 0.65 * lightNow.sky);
-    for (const l of lamps) l.light.intensity = L.lamp ?? 2.2;
+    for (const l of lamps) l.light.intensity = (L.lamp ?? 2.2) * lightNow.lamp;
   }
 
   // 지는 은행잎과 방 안의 먼지 (보이기만 한다)
@@ -1285,6 +1394,15 @@ export async function createSite(root, def, opts = {}) {
       irSprite.material.opacity = irPulse ? 1 : IR.legacy ? 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 260)) : 0.82 + 0.18 * Math.sin(performance.now() / 420);
       if (glint?.parent) glint.visible = Boolean(irPulse) && lit;
     }
+    if (irList.length && !cineIr) {
+      const k = 0.82 + 0.18 * Math.sin(performance.now() / 420);
+      for (const e of irList) {
+        const b = e.src.box;
+        e.on = lockOpen(e.src.when, st) && (!b || (V.x >= b[0] && V.z >= b[1] && V.x <= b[2] && V.z <= b[3]));
+        e.red.visible = e.violet.visible = e.on;
+        e.red.material.opacity = e.violet.material.opacity = k;
+      }
+    }
     if (mode !== "inspect" && mode !== "board") { // 증거판은 화면을 다 덮는다
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
@@ -1296,6 +1414,8 @@ export async function createSite(root, def, opts = {}) {
         phoneCam.position.copy(camera.position);
         phoneCam.rotation.copy(camera.rotation);
         phoneCam.fov = tool === "lens" ? 30 : 34;
+        phoneCam.layers.set(0);
+        phoneCam.layers.enable(tool === "phone" && irList.length ? 3 : 1); // 휴대폰 화면에는 희보랏빛, 렌즈 너머에는 붉은빛
         phoneCam.aspect = rect.width / rect.height;
         phoneCam.updateProjectionMatrix();
         renderer.setScissorTest(true);
@@ -1452,9 +1572,11 @@ export async function createSite(root, def, opts = {}) {
     inspect,
     // 수첩과 증거판 (검증용): book("facts"), board(), 펼친 것의 손잡이는 overlay()
     book: (tab) => openOverlay("book", tab),
-    board: () => openOverlay("board"),
+    board: () => openOverlay("board"), wait: waitHere, ir: () => irList.map((e) => ({ id: e.src.id, on: e.on })),
     probe: openProbe, travel: openMap, go: (place) => depart(null, { place }),
     contacts: openContacts, cine: playCine, stand: leavePerch, perch: () => perch,
+    // 상태를 밖에서 고친 뒤 (개발자 치트): 현장이 다시 읽고, 조건이 맞은 일을 일으킨다
+    refresh: () => refresh(), triggers: () => runTriggers(),
     npcs: () => npcs.map((n) => ({ id: n.def.id, here: n.root.visible })),
     overlay: () => overlay,
     photos, map: mapData,

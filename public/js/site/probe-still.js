@@ -301,7 +301,8 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
   const S = def.records.stills[id];
   const F = makeFrame({ root, kind: "still", title: S.title, sub: S.source, prompt: S.prompt, def, st, save, spent });
   const view = () => stillView(def, st, id);
-  let placed = null, bad = null, drag = null, ring = null, sharp = null, capFor = null;
+  const M = Boolean(S.memo); // 채점하지 않는 화면: 짚은 것이 무엇인지만 말하고, 펜은 어느 줄에든 놓아 볼 수 있다
+  let placed = null, bad = null, drag = null, ring = null, sharp = null, capFor = null, seen = null;
 
   // ── 왼쪽: 정지 화면 ──
   const stillCv = shoot(S, id, 1, BASE);
@@ -318,20 +319,23 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
   // ── 오른쪽: 받아 둔 문제지 ──
   const card = def.evidence?.[S.sheet.card];
   const pen = el("div.g-pen", el("i.g-pen-cap"), el("span", "컴퓨터용 사인펜"), el("i.g-pen-tip"));
-  const tray = el("div.g-tray", { onclick: () => placed != null && !view().done && place(null) }, el("small", "컴퓨터용 사인펜 — 끌어다 줄 위에 놓는다. 줄을 눌러도 된다."));
+  const tray = el("div.g-tray", { onclick: () => placed != null && !view().done && place(null) }, el("small", M ? "컴퓨터용 사인펜 — 끌어다 놓을 수 있다. 줄을 눌러도 된다." : "컴퓨터용 사인펜 — 끌어다 줄 위에 놓는다. 줄을 눌러도 된다."));
   const paper = el("div.g-paper");
   const head = el("div.g-head", el("i", S.sheet.card), el("span", card?.text || "받아 둔 문제지의 사진"));
   const sheet = el("div.g-sheet");
   const noteEl = el("div.g-note");
   const actEl = el("div.g-act");
-  F.body.append(el("div.g-wrap", left, el("div.g-right", el("h5.g-h", card?.title || "받아 둔 문제지"), sheet, el("div.g-foot", noteEl, actEl))));
+  const rightHead = el("h5.g-h", card?.title || "받아 둔 문제지");
+  F.body.append(el("div.g-wrap", left, el("div.g-right", rightHead, sheet, el("div.g-foot", noteEl, actEl))));
 
   function draw() {
     const v = view(), found = v.found || v.done, live = found && v.sheet && !v.done, n = v.lines.length;
-    if (v.done) placed = S.cover.line;
+    if (M) placed = v.sheet ? v.cover : null;
+    else if (v.done) placed = S.cover.line;
     else if (!v.sheet) placed = null;
     if (!found) bad = null;
 
+    if (M) return drawMemo(v);
     // 왼쪽: 찾은 것에 붉은 색연필 (한 번만 두른다)
     const z = S.zones.find((x) => x.id === S.spot.need);
     if (found && z && !ring) {
@@ -375,6 +379,35 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     F.clock();
   }
 
+  // 채점하지 않는 화면: 방금 짚은 것에 색연필을 두르고 무엇인지 적는다. 받아 둔 문제지가 있으면 곁에 놓인다.
+  function drawMemo(v) {
+    const n = v.lines.length, z = seen && S.zones.find((x) => x.id === seen.zone);
+    ring?.remove();
+    ring = z ? el("div.g-ring", { style: { left: pct(z.x), top: pct(z.y), width: pct(z.w), height: pct(z.h), rotate: `${z.rot || 0}deg` } },
+      pencilRing(Math.round(z.w * SW) + 30, Math.round(z.h * SH) + 22, `still:${id}:${z.id}`)) : null;
+    if (ring) screen.insertBefore(ring, lens);
+    put(cap, seen ? el("p.g-cap-found", seen.text) : el("p.g-cap-idle", "화면에 마우스를 올리면 그 자리가 커져 보인다. 누르면 거기 있는 것을 본다."));
+    rightHead.hidden = sheet.hidden = !v.sheet;
+    sheet.className = `g-sheet${v.sheet ? " live" : " none"}`;
+    if (!v.sheet) {
+      pen.remove();
+      put(sheet);
+    } else {
+      const rows = v.lines.map((ln, i) => {
+        const kind = i === 0 ? "stem" : i === n - 1 ? "opts" : "cond";
+        return el(`div.g-line.${kind}${placed === ln.id ? ".on" : ""}`, { "data-line": ln.id, onclick: () => place(ln.id) }, printed(kind, ln.text));
+      });
+      put(paper, rows[0], n > 2 ? el("div.g-box", rows.slice(1, -1)) : null, n > 1 ? rows[n - 1] : null);
+      put(sheet, head, tray, paper);
+      (rows.find((x) => x.dataset.line === placed) || tray).append(pen);
+    }
+    const on = v.lines.find((l) => l.id === placed);
+    put(noteEl, el("h5", "이 자료"), el("p.l-ask", S.prompt));
+    put(actEl, !v.sheet ? null : el("p.g-state", on ? [el("b", on.text), "펜을 이 줄 위에 놓아 보았다. 수첩에 적혔다. 다른 줄로 옮기거나 치워도 된다."] : "사인펜은 끌어다 놓을 수 있다."));
+    F.setPrompt(S.prompt);
+    F.clock();
+  }
+
   // ── 정지 화면을 본다, 짚는다 ──
   // 그 자리를 키워 본다 (null이면 거둔다). 마우스가 움직일 때만 다시 그린다.
   function look(fx = null, fy = null) {
@@ -393,6 +426,12 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
   function spot(zoneId = null) {
     if (view().done) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
     const res = stillSpot(def, st, id, zoneId);
+    if (res.memo) {
+      seen = { zone: res.zone, text: res.text };
+      sfx.pencil?.(0.3);
+      draw();
+      return res;
+    }
     if (!res.ok) {
       if (res.kind === "miss") F.miss(res);
       else F.slip(res.text, "plain");
@@ -432,6 +471,17 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
   function place(lineId = null) {
     const v = view();
     if (v.done) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
+    if (M) { // 어느 줄에든 놓아 볼 수 있다. 놓은 줄은 내 메모로 남는다.
+      if (lineId != null && !v.lines.some((l) => l.id === lineId)) return { ok: false, kind: "none", text: "문제지에 그런 줄은 없다." };
+      if (lineId == null && placed == null) return { ok: true, line: null };
+      const res = stillCover(def, st, id, lineId);
+      if (!res.ok) return res;
+      placed = res.line;
+      if (lineId == null) sfx.paper?.(), save();
+      else sfx.type?.(), F.noted("펜을 놓은 줄을 수첩에 적어 두었다.");
+      draw();
+      return { ok: true, memo: true, line: res.line };
+    }
     if (lineId == null) {
       if (placed != null) sfx.paper?.();
       placed = bad = null;
@@ -453,6 +503,7 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     return { ok: true, line: lineId };
   }
   function cover(lineId = null) {
+    if (M) return place(lineId ?? placed);
     if (lineId != null) {
       const p = place(lineId);
       if (!p.ok) return p;

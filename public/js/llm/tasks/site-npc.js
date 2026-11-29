@@ -42,8 +42,9 @@ ${said.length ? `\n[이미 말한 것] 다시 물으면 같은 내용으로 답�
 [출력] speech에는 대사만 쓴다. revealed에는 이번 대사에서 실제로 입 밖에 낸 사실의 번호([ ] 안의 값)만 넣는다. 말하지 않았으면 빈 배열. end는 false.`;
 }
 
-export function siteNpcTurn(def, { trust, text, shown }) {
-  const cards = (shown || []).map((id) => def.evidence[id]).filter(Boolean).map((e) => `"${e.title}: ${e.text}"`);
+// memo: { 카드 id: [기자가 그 카드에 적어 둔 메모] } — 기록에서 직접 짚거나 센 것. 맞는지는 아무도 확인해 주지 않았다.
+export function siteNpcTurn(def, { trust, text, shown, memo }) {
+  const cards = (shown || []).filter((id) => def.evidence[id]).map((id) => `"${def.evidence[id].title}: ${def.evidence[id].text}${memo?.[id]?.length ? ` (기자의 메모: ${memo[id].join(" / ")})` : ""}"`);
   return `[현재 신뢰 ${Math.round(trust)}/100]${cards.length ? `\n[기자가 내민 것] ${cards.join(" / ")}` : ""}\n기자: ${text}`;
 }
 

@@ -311,7 +311,7 @@
 .b-stamp:hover { background: rgba(160, 30, 18, 0.1); }
 
 /* 아래쪽: 시간 띠와 원고지 */
-.b-dock { position: absolute; left: 20px; right: 20px; bottom: 20px; height: 200px; display: grid; grid-template-columns: 1010px 1fr; gap: 16px; }
+.b-dock { position: absolute; left: 20px; right: 20px; bottom: 20px; height: 200px; display: grid; grid-template-columns: 1010px 1fr; grid-template-rows: minmax(0, 1fr); gap: 16px; }
 .b-strip { position: relative; background: var(--paper-2) var(--fiber); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(92, 84, 72, 0.25); transition: box-shadow 0.15s; }
 .b-strip.aim { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 3px var(--pencil); }
 .b-strip-head { position: absolute; left: 14px; top: 8px; display: flex; gap: 12px; align-items: baseline; pointer-events: none; }
@@ -347,8 +347,16 @@
 .b-strip .flag .ring { fill: none; stroke: var(--pencil); stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: b-draw 0.7s 0.2s ease forwards; }
 
 /* 원고지 */
-.b-sheet { position: relative; padding: 9px 16px 8px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+.b-sheet { position: relative; min-height: 0; padding: 9px 16px 8px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   background: repeating-linear-gradient(90deg, transparent 0 21px, rgba(180, 60, 40, 0.16) 21px 22px), repeating-linear-gradient(transparent 0 33px, rgba(180, 60, 40, 0.3) 33px 34px) 0 34px, #f3ecdb; }
+/* 문장과 틀린 까닭은 원고지 안에서 넘겨 읽는다. 머리줄과 '맞춰 본다'는 늘 보인다.
+   칸 높이는 시간 띠와 같은 200이라, 여섯 칸 문장이나 맞춘 뒤의 긴 문장은 넘친다.
+   가로줄이 글과 함께 움직이도록 원고지의 줄을 이 칸에도 그린다(local). 좌우 여백까지 덮어야 세로줄이 머리줄과 맞는다. */
+.b-sh-body { flex: 1; min-height: 0; margin: 0 -16px; padding: 0 12px 0 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(92, 84, 72, 0.5) transparent;
+  background: repeating-linear-gradient(90deg, transparent 0 21px, rgba(180, 60, 40, 0.16) 21px 22px), repeating-linear-gradient(transparent 0 33px, rgba(180, 60, 40, 0.3) 33px 34px), #f3ecdb; background-attachment: local; }
+.b-sh-notes { margin: 4px 0 6px; padding: 0; list-style: none; font: 12px/1.5 var(--font-ui); color: var(--paper-ink); background: rgba(243, 236, 219, 0.92); }
+.b-sh-notes li { padding: 2px 0; }
+.b-sh-notes b { color: var(--pencil); }
 .b-sh-head { display: flex; align-items: baseline; gap: 10px; height: 20px; }
 .b-sh-head b { font: 700 14px var(--font-serif); }
 .b-sh-tabs { margin-left: auto; display: flex; gap: 4px; align-self: center; }
@@ -357,7 +365,7 @@
 .b-sh-tabs button.ok { color: var(--pencil); border-color: rgba(200, 50, 31, 0.5); }
 .b-sh-tabs button.on { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper); }
 .b-sh-ok { margin-left: auto; font: 400 24px/1 var(--font-hand); color: var(--pencil); border: 2px solid var(--pencil); border-radius: 50% 44% 52% 47% / 46% 53% 45% 54%; padding: 0 9px 2px; rotate: -5deg; }
-.b-sh-text { margin: 0; flex: 1; font: 400 23px/34px var(--font-hand); color: var(--ink-blue); }
+.b-sh-text { margin: 0; font: 400 23px/34px var(--font-hand); color: var(--ink-blue); }
 .b-sh-text.set { font: 700 16.5px/34px var(--font-serif); color: #14110e; letter-spacing: 0.01em; }
 .b-sh-text .key { color: var(--pencil); }
 .b-sh-text .ch { display: inline-block; white-space: pre; animation: b-type 0.16s ease-out both; }

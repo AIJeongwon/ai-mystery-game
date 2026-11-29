@@ -2,7 +2,7 @@
 //   공개 정보(검색, 지난 페이지 보관본, 오려 두기) · 장부(거르기, 줄 세우기, 짚기) · 돈의 흐름(마디 펼치기, 줄기 짚기) · 답안 대조(겹쳐 보기)
 // 자료는 손으로 쓴 사건 데이터(def.records)다. 무엇을 찾았는지는 모두 여기서 판정한다. LLM을 부르지 않는다.
 // 결과는 언제나 카드다: apply()로 증거가 되고, 증거판에서 같은 교정 부호로 잇는다.
-import { apply, lockOpen } from "./state.js";
+import { apply, lockOpen, setMemo } from "./state.js";
 import { openHint } from "./reason.js";
 
 const WRONG_FOR_HINT = 3;
@@ -37,6 +37,8 @@ export const probeOf = (def, id) => (def.probes || []).find((p) => p.id === id) 
 export function probeDone(def, st, probe) {
   const r = recOf(st), R = def.records;
   if (probe.kind === "web") return webCards(def).every((id) => id in st.evidence);
+  // 채점하지 않는 기록: 한 번 펴 본 것으로 그친다 (맞게 읽었는지는 게임이 말하지 않는다)
+  if (memoRec(def, probe)) return probe.id in r.opened;
   if (probe.kind === "ledger") return Boolean(r.ledger[probe.ref]?.done) || R.ledgers[probe.ref].find.gives in st.evidence;
   if (probe.kind === "flow") return Boolean(r.flow[probe.ref]?.done) || R.flows[probe.ref].find.gives in st.evidence;
   if (probe.kind === "answers") return Boolean(r.answers[probe.ref]?.done) || R.answers[probe.ref].find.gives in st.evidence;
@@ -44,6 +46,10 @@ export function probeDone(def, st, probe) {
   if (probe.kind === "still") return Boolean(r.still[probe.ref]?.done) || R.stills[probe.ref].find.gives in st.evidence;
   return false;
 }
+// 채점 대신 내 메모를 남기는 기록인가 (rec.memo: { card, ... })
+const GROUP = { ledger: "ledgers", flow: "flows", answers: "answers", blink: "blinks", still: "stills" };
+export const memoRec = (def, probe) => def.records?.[GROUP[probe.kind]]?.[probe.ref]?.memo || null;
+
 // "hidden"(아직 책상에 없다) | "locked"(있지만 펼 수 없다) | "open" | "done"
 export function probeStatus(def, st, probe) {
   if (probe.showIf && !lockOpen(probe.showIf, st)) return "hidden";
@@ -55,11 +61,13 @@ export function probeOpen(def, st, id) {
   const probe = probeOf(def, id), r = recOf(st);
   if (!probe || probeStatus(def, st, probe) === "hidden" || probeStatus(def, st, probe) === "locked") return { ok: false, text: probe?.lockText || "" };
   const first = !(id in r.opened);
+  let fresh = { evidence: [], items: [] };
   if (first) {
     r.opened[id] = st.minute;
     st.minute += probe.minutes || 0;
+    if (probe.gives) fresh = apply(st, probe.gives); // 기록 자체가 카드가 된다 (출력본, 영상, 정지 화면)
   }
-  return { ok: true, first, minutes: first ? probe.minutes || 0 : 0 };
+  return { ok: true, first, minutes: first ? probe.minutes || 0 : 0, ...(probe.gives ? { fresh } : {}) };
 }
 
 // ── 공개 정보 ──
@@ -142,6 +150,7 @@ export function webVisit(def, st, pageId, snapId = null) {
   r.web.seen[key] = st.minute;
   if (snap !== cur && !(pageId in r.web.seen)) r.web.seen[pageId] = st.minute;
   st.minute += minutes;
+  if (p.effect) apply(st, p.effect); // 읽은 것만으로 알게 되는 것 (주소를 읽으면 약도에 그곳이 생긴다)
   return { ok: true, first: true, minutes };
 }
 // 한 대목을 오려 둔다 → 카드. 여러 글을 모아야 하는 카드는 조각이 다 모였을 때 한 장이 된다.
@@ -156,6 +165,7 @@ export function webClip(def, st, pageId, snapId, blockId) {
   const r = recOf(st);
   const clip = rowId != null ? b.clipRow?.[rowId] : b.clip;
   if (!clip) {
+    if (def.report) return { ok: false, kind: "miss", text: "오려 둘 글이 아니다." }; // 채점하지 않는 사건: 까닭을 말하지 않는다
     const kept = snap !== cur && cur.blocks.some((x) => blockSig(x) === blockSig(b));
     const text = b.miss || (kept ? "이 대목은 지금 페이지에도 그대로 있다. 사라진 것을 찾는다." : p.miss || "오려 둘 만한 대목이 아니다.");
     return { ok: false, kind: "miss", text, hint: countWrong(def, st, `web:${pageId}`) };
@@ -213,7 +223,7 @@ export function ledgerView(def, st, id) {
   }
   // 거르는 열쇠가 되는 카드: 시각이 적힌 카드 가운데 이 장부가 받는 것
   const keys = (L.keys || []).filter((c) => c in st.evidence && def.evidence[c]?.at != null).map((c) => ({ card: c, title: def.evidence[c].title, at: def.evidence[c].at, on: me.filters.some((f) => f.op === "around" && f.card === c) }));
-  return { ledger: L, columns: L.columns, rows: rows.map((row) => ({ row, marked: me.marks.includes(row.id) })), total: L.rows.length, shown: rows.length, filters: me.filters, sort: me.sort, keys, marks: me.marks, done: me.done || L.find.gives in st.evidence };
+  return { ledger: L, columns: L.columns, rows: rows.map((row) => ({ row, marked: me.marks.includes(row.id) })), total: L.rows.length, shown: rows.length, filters: me.filters, sort: me.sort, keys, marks: me.marks, memo: L.memo || null, noted: me.noted || null, done: L.memo ? false : me.done || L.find.gives in st.evidence };
 }
 // 조건을 더한다. 같은 조건을 다시 넣으면 뺀다. null이면 모두 지운다.
 export function ledgerFilter(def, st, id, f) {
@@ -240,12 +250,31 @@ export function ledgerSort(st, id, col) {
 }
 export function ledgerMark(def, st, id, rowId) {
   const L = def.records.ledgers[id], me = ledgerOf(st, id);
-  if (me.done || !L.rows.some((x) => x.id === rowId)) return false;
+  if ((me.done && !L.memo) || !L.rows.some((x) => x.id === rowId)) return false;
   me.marks = me.marks.includes(rowId) ? me.marks.filter((x) => x !== rowId) : [...me.marks, rowId];
   return true;
 }
+// 짚은 줄을 그대로 옮겨 적는다: 같은 값끼리 묶어 "서울 북부·14번·④ 4줄"처럼. 맞는 줄인지는 따지지 않는다.
+export function ledgerNoteText(def, st, id) {
+  const L = def.records.ledgers[id], me = ledgerOf(st, id);
+  const rows = L.rows.filter((r) => me.marks.includes(r.id));
+  if (!rows.length) return "";
+  const groups = new Map();
+  for (const r of rows) {
+    const k = (L.memo.cols || []).map((c) => r[c]).join("·");
+    groups.set(k, (groups.get(k) || 0) + 1);
+  }
+  const parts = [...groups].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}줄`);
+  return `내가 짚은 줄 ${rows.length}개: ${parts.slice(0, 8).join(", ")}${parts.length > 8 ? ` 외 ${parts.length - 8}가지` : ""}`;
+}
 export function ledgerSubmit(def, st, id) {
   const L = def.records.ledgers[id], me = ledgerOf(st, id);
+  if (L.memo) {
+    const text = ledgerNoteText(def, st, id);
+    setMemo(st, L.memo.card, "marks", text);
+    me.noted = text || null;
+    return { ok: true, memo: true, card: L.memo.card, text: text ? "짚은 줄을 수첩에 옮겨 적었다." : "적어 둔 것을 지웠다.", fresh: { evidence: [], items: [] } };
+  }
   const res = judgeMarks(def, st, L.find, me.marks, `ledger:${id}`);
   if (res.ok) me.done = true;
   return res;
@@ -371,6 +400,14 @@ export function blinkView(def, st, id) {
     const q = me.offset == null ? null : me.offset + i;
     return { i, at: b.at, n: me.stamps[i] ?? null, q, key: q == null ? null : B.key[q], match: q != null && me.stamps[i] != null && me.stamps[i] === B.key[q], odd: me.odd === i };
   });
+  // 채점하지 않는 영상: 맞는 칸을 세어 주지 않는다. 정답표는 오려 둔 사람에게만 놓인다.
+  if (B.memo) {
+    const keyOwned = !B.keyCard || B.keyCard in st.evidence;
+    return {
+      blink: B, cells: cells.map((c) => ({ ...c, match: false, odd: false, q: keyOwned ? c.q : null, key: keyOwned ? c.key : null })), offset: keyOwned ? me.offset : null, slots: blinkSlots(def, id), questions: blinkQs(B),
+      stamped: cells.filter((c) => c.n != null).length, total: B.bursts.length, matches: 0, memo: B.memo, keyOwned, noted: me.noted || null, done: false,
+    };
+  }
   return {
     blink: B, cells, offset: me.offset, slots: blinkSlots(def, id), questions: blinkQs(B),
     stamped: cells.filter((c) => c.n != null).length, total: B.bursts.length,
@@ -378,7 +415,22 @@ export function blinkView(def, st, id) {
     done: me.done || B.find.gives in st.evidence,
   };
 }
+// 내가 찍은 숫자를 시각과 함께 옮겨 적는다. 띠를 정답표에 대어 보았으면 어디에 대었는지도 적는다.
+const hhmm = (t) => `${Math.floor((((t % 1440) + 1440) % 1440) / 60)}:${String(((t % 60) + 60) % 60).padStart(2, "0")}`;
+export function blinkNote(def, st, id) {
+  const B = def.records.blinks[id], me = blinkOf(st, id);
+  if (!B.memo) return { ok: false };
+  const stamped = B.bursts.map((b, i) => (me.stamps[i] != null ? `${hhmm(b.at)} ${me.stamps[i]}번` : null)).filter(Boolean);
+  const keyOwned = !B.keyCard || B.keyCard in st.evidence;
+  const count = stamped.length ? `내가 센 번쩍임: ${stamped.join(" · ")}` : "";
+  const slide = stamped.length && keyOwned && me.offset != null ? `정답표의 ${me.offset}번 칸부터 대어 보았다` : "";
+  setMemo(st, B.memo.card, "count", count);
+  setMemo(st, B.memo.card, "slide", slide);
+  me.noted = [count, slide].filter(Boolean).join(" / ") || null;
+  return { ok: true, memo: true, card: B.memo.card, text: count ? "센 것을 수첩에 옮겨 적었다." : "적어 둔 것을 지웠다." };
+}
 export function blinkSubmit(def, st, id) {
+  if (def.records.blinks[id].memo) return blinkNote(def, st, id);
   const B = def.records.blinks[id], me = blinkOf(st, id), F = B.find, key = `blink:${id}`, total = B.bursts.length;
   if (F.gives in st.evidence) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
   const stamped = Object.keys(me.stamps).length;
@@ -403,11 +455,17 @@ export function stillOf(st, id) {
 }
 export function stillView(def, st, id) {
   const S = def.records.stills[id], me = stillOf(st, id);
+  if (S.memo) return { still: S, found: true, sheet: S.sheet.card in st.evidence, lines: S.sheet.lines, memo: S.memo, cover: me.cover || null, done: false };
   return { still: S, found: me.found, sheet: S.sheet.card in st.evidence, lines: S.sheet.lines, done: me.done || S.find.gives in st.evidence };
 }
 // 정지 화면의 한 곳을 짚는다 (zone이 null이면 빈 곳)
 export function stillSpot(def, st, id, zone) {
   const S = def.records.stills[id], me = stillOf(st, id);
+  if (S.memo) {
+    // 짚은 것이 무엇인지만 말한다. 찾아야 할 것이 따로 있지 않다.
+    const z = S.zones.find((x) => x.id === zone);
+    return { ok: true, memo: true, zone: z?.id || null, text: z?.note || S.blank || "" };
+  }
   if (me.found) return { ok: false, kind: "dup", text: "이미 찾았다. 문제지 위의 사인펜이다." };
   if (zone !== S.spot.need) return { ok: false, kind: "miss", text: S.spot.near?.[zone] || S.spot.miss, hint: countWrong(def, st, `still:${id}`) };
   me.found = true;
@@ -416,6 +474,16 @@ export function stillSpot(def, st, id, zone) {
 // 문제지의 한 줄에 펜을 놓는다
 export function stillCover(def, st, id, line) {
   const S = def.records.stills[id], me = stillOf(st, id);
+  if (S.memo) {
+    // 받아 둔 문제지의 어느 줄에든 펜을 놓아 볼 수 있다. 놓은 줄은 내 메모로 남는다 (line이 null이면 치운다).
+    if (!(S.sheet.card in st.evidence)) return { ok: false, kind: "lack", text: "" };
+    const L = S.sheet.lines.find((x) => x.id === line) || null;
+    for (const x of S.sheet.lines) delete st.flags[S.memo.flag + x.id];
+    me.cover = L?.id || null;
+    if (L && S.memo.flag) st.flags[S.memo.flag + L.id] = true;
+    setMemo(st, S.memo.card, "cover", L ? `문제지의 「${L.text}」 줄에 펜을 놓아 보았다` : "");
+    return { ok: true, memo: true, card: S.memo.card, line: me.cover };
+  }
   if (S.find.gives in st.evidence) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
   if (!me.found) return { ok: false, kind: "order", text: "먼저 정지 화면에서 문제지 위에 놓인 것을 찾는다." };
   if (!(S.sheet.card in st.evidence)) return { ok: false, kind: "lack", text: "맞춰 볼 문제지가 없다. 9번 자리의 수험생에게서 문제지를 받는다." };

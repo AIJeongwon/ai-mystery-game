@@ -27,6 +27,9 @@ export function newSiteState(def) {
     // 증거판 (site/reason.js): 카드 자리, 이은 선, 틀린 횟수, 시간 띠, 빈칸 추리
     board: { pos: { ...(def.start.board || {}) }, links: { ...(def.start.links || {}) }, more: [], wrong: {}, strip: [], ded: {}, seen: [] },
     book: { seen: {} }, // 수첩에서 이미 읽은 것 (새로 적힌 줄을 가려낸다)
+    memo: {}, //       카드 id → { 열쇠: 내가 적어 둔 줄 } (기록에서 짚고 센 것. 게임은 맞는지 말하지 않는다)
+    report: { answers: {}, sent: false }, // 마지막 추리: 의문 id → { text, cards:[..] } (site/verdict.js)
+    verdict: null, //  낸 추리의 평가 (한 번만 받는다)
   };
 }
 
@@ -84,8 +87,18 @@ export function spotStatus(spot, st) {
   return st.seen[spot.id] ? "done" : "open";
 }
 
+// ── 숨은 빛과 숨은 조사점 ──
+// def.ir: [{ id, node, when }] — 맨눈에는 보이지 않는 빛. when이 맞는 동안 켜져 있다.
+export const irLit = (def, st) => (Array.isArray(def.ir) ? def.ir : []).filter((s) => lockOpen(s.when, st)).map((s) => s.id);
+// 숨은 조사점(secret)은 표시도 이름도 없다. 맞는 도구를 들고, 그 빛이 켜져 있을 때만 일어난다. (겨누는 것은 엔진이 본다)
+export function scanReady(def, st, spot, tool) {
+  if (spot.kind !== "scan" || !(spot.tool === tool || spot.tools?.includes(tool))) return false;
+  if (!st.items.includes(tool) || spotStatus(spot, st) !== "open") return false;
+  return !spot.source || irLit(def, st).includes(spot.source);
+}
+
 // ── 얻기 ──
-// effect: { evidence:[..], flags:[..], unflag:[..], items:[..], drop:[..], show:[..], hide:[..], holding:"x"|null, minutes:n }
+// effect: { evidence:[..], flags:[..], unflag:[..], items:[..], drop:[..], show:[..], hide:[..], holding:"x"|null, minutes:n, memo:{ 카드: { 열쇠: 줄 } } }
 // 돌려주는 값: 새로 얻은 것 { evidence:[..], items:[..] }
 export function apply(st, effect = {}) {
   const fresh = { evidence: [], items: [] };
@@ -107,9 +120,26 @@ export function apply(st, effect = {}) {
   for (const n of effect.show || []) st.nodes[n] = true;
   for (const n of effect.hide || []) st.nodes[n] = false;
   if ("holding" in effect) st.holding = effect.holding;
+  for (const [card, lines] of Object.entries(effect.memo || {})) for (const [key, text] of Object.entries(lines)) setMemo(st, card, key, text);
   if (effect.minutes) st.minute += effect.minutes;
   if (effect.until != null) st.minute = Math.max(st.minute, effect.until); // 그 시각까지 기다린다
   return fresh;
+}
+
+// ── 내 메모 ──
+// 기록에서 내가 짚고 센 것을 카드에 적어 둔다. 맞는지 틀리는지는 따지지 않는다. text가 비면 그 줄을 지운다.
+export function setMemo(st, card, key, text) {
+  const m = ((st.memo ||= {})[card] ||= {});
+  if (text) m[key] = String(text);
+  else delete m[key];
+  if (!Object.keys(m).length) delete st.memo[card];
+}
+export const memoLines = (st, card) => Object.values(st.memo?.[card] || {});
+// 카드를 내 메모와 함께 본다 (수첩, 추리 노트, 대화에서 내밀 때, 마지막 평가)
+export function viewCard(def, st, id) {
+  const ev = def.evidence?.[id];
+  if (!ev) return null;
+  return { id, ...ev, memo: memoLines(st, id) };
 }
 
 export function useSpot(st, spot) {
@@ -214,6 +244,7 @@ export function loadSite(def) {
     out.board = { ...base.board, ...(st.board || {}) };
     out.board.links = { ...base.board.links, ...(st.board?.links || {}) };
     out.board.pos = { ...base.board.pos, ...(st.board?.pos || {}) };
+    out.report = { ...base.report, ...(st.report || {}) };
     return out;
   } catch {
     return null;

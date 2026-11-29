@@ -47,7 +47,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
   const laptop = el("div.w-laptop", el("div.w-chrome", el("div.w-tabs", tabEl), el("div.w-tools", backBtn, homeBtn, addr, el("div.w-snapwrap", snapBtn, snapList))), viewEl, act, el("div.w-hinge"));
   const termsEl = el("div.w-terms");
   const clipsEl = el("div.w-clips");
-  const side = el("div.w-side", termsEl, clipsEl, el("p.w-help", "글의 한 대목을 누르면 오려 둘 수 있다. 오려 둔 것은 카드가 되어 증거판에 꽂힌다."));
+  const side = el("div.w-side", termsEl, clipsEl, el("p.w-help", def.report ? "글의 한 대목을 누르면 오려 둘 수 있다. 오려 둔 것은 수첩에 들어간다." : "글의 한 대목을 누르면 오려 둘 수 있다. 오려 둔 것은 카드가 되어 증거판에 꽂힌다."));
   F.body.append(el("div.w-wrap", laptop, side));
 
   const sheetOf = (id) => A?.sheets.find((s) => s.id === id);
@@ -197,7 +197,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
     const res = webClip(def, st, view.pageId, view.snapId, sel);
     const scroll = viewEl.scrollTop;
     if (!res.ok) {
-      if (res.kind === "dup") F.slip(res.text, "plain");
+      if (res.kind === "dup" || def.report) F.slip(res.text, "plain"); // 채점하지 않는 사건: 까닭도 실마리도 없다
       else F.miss(res);
       draw();
       viewEl.scrollTop = scroll;

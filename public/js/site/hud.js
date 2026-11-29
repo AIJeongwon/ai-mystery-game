@@ -202,7 +202,7 @@ export function makeHud(root) {
       marks.bag === false ? null : el("div.s-belt-item.dim", el("kbd", "I"), "소지품"),
       ...(marks.extra || []).map((x) => link(x.k, x.key, x.title, 0, false)),
       link("book", "Tab", "수첩", marks.book, false),
-      link("board", "B", "증거판", marks.board, marks.nudge),
+      link("board", "B", marks.boardLabel || "증거판", marks.board, marks.nudge),
     ].filter(Boolean));
   };
 

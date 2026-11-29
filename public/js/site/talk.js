@@ -2,7 +2,7 @@
 // 묻는 말은 자유롭게 쓴다. 증거를 두 장까지 내밀 수 있다. 받아 적을 말에는 밑줄을 긋는다(문장을 누른다).
 // 무엇을 말할 수 있는지는 state.js의 규칙이 정한다. LLM이 없으면 같은 규칙으로 정해 둔 대사를 말한다.
 import { el, typeInto } from "./hud.js";
-import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, sentences } from "./state.js";
+import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, sentences, memoLines } from "./state.js";
 import { ask, llm } from "../llm/api.js";
 import { siteNpcRequest, siteNpcTurn } from "../llm/tasks/site-npc.js";
 
@@ -30,6 +30,8 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     ));
   root.append(layer);
 
+  // 내민 카드에 내가 적어 둔 메모 (통계에서 짚은 줄, 영상에서 센 것, 펜을 놓아 본 줄)
+  const memoOf = (shown) => Object.fromEntries((shown || []).map((id) => [id, memoLines(st, id)]).filter(([, m]) => m.length));
   const giveable = (entry) => entry.revealed.map((id) => npc.facts.find((f) => f.id === id)?.gives).filter(Boolean);
 
   function drawTray() {
@@ -87,7 +89,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     const facts = sayable(npc, ctx);
     let out = null;
     if (llm.online) {
-      const r = await ask(siteNpcRequest(def, npc, facts, st, { trust: me.trust, text, shown }));
+      const r = await ask(siteNpcRequest(def, npc, facts, st, { trust: me.trust, text, shown, memo: memoOf(shown) }));
       if (r.ok) out = acceptNpcReply(npc, ctx, r.data);
       // 내민 증거가 규칙에 맞는데 모델이 새 말을 꺼내지 않았으면, 그 말은 규칙대로 한다
       const due = out && !out.revealed.some((id) => !me.said.includes(id)) ? dueByShown(npc, ctx) : null;
@@ -125,13 +127,20 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     }
     me.trust = clamp(me.trust + out.trust_delta * 4, 0, 100);
     me.log.push(entry);
-    me.chat.push({ role: "user", content: siteNpcTurn(def, { trust: me.trust, text: text || q, shown }) }, { role: "assistant", content: JSON.stringify({ speech: out.speech, revealed: out.revealed, trust_delta: out.trust_delta, end: false }) });
+    me.chat.push({ role: "user", content: siteNpcTurn(def, { trust: me.trust, text: text || q, shown, memo: memoOf(shown) }) }, { role: "assistant", content: JSON.stringify({ speech: out.speech, revealed: out.revealed, trust_delta: out.trust_delta, end: false }) });
     me.chat = me.chat.slice(-12);
     pending.parentElement.remove();
     onSpeak?.();
     const a = drawEntry(entry, true);
     await typeOut(a);
-    if (giveable(entry).some((id) => !(id in st.evidence)) && !st.flags.hint_underline) {
+    if (def.report) {
+      // 무엇이 받아 적을 말인지 고르게 하지 않는다. 들은 말은 들은 대로 수첩에 적힌다.
+      const gives = giveable(entry).filter((id) => !(id in st.evidence));
+      if (gives.length) {
+        onGain({ evidence: gives });
+        drawTray();
+      }
+    } else if (giveable(entry).some((id) => !(id in st.evidence)) && !st.flags.hint_underline) {
       st.flags.hint_underline = true;
       hud.toast("받아 적을 말이 있다면, 그 문장을 눌러 밑줄을 긋는다.", "note", 5200);
     }
