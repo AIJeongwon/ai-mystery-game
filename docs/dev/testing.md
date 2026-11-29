@@ -8,7 +8,7 @@
 |---|---|---|
 | `npm run check` | 아래 셋을 차례로 실행 | 없음 |
 | `npm run lint` | ESLint. 가져오기 누락(`no-undef`), 겹친 열쇠, 안 쓰는 변수. 형식은 보지 않음 | 없음 |
-| `npm test` | 시험 94종(알려진 문제 2종 포함) | 없음 |
+| `npm test` | 시험 129종(알려진 문제 2종 포함) | 없음 |
 | `npm run regress` | 회귀 지문을 기준선과 견줌 | 없음 |
 | `node tools/balance.mjs 45` | 자동 플레이 봇으로 45일. 오류 없이 끝나는지와 경제 곡선 | 없음 |
 | `node tools/share-check.mjs` | 접속 코드·한도·파일 보호 19항목 ([서버와 공유](server.md)) | 필요 (열 번쯤 호출) |
@@ -67,7 +67,7 @@
 | 콘솔 `await import("/js/sim/world.js")` | 어떤 모듈이든 불러 함수를 직접 써 봄 |
 | `GET /api/health` (내 PC) | LLM 작업별 호출 수와 오류 수 |
 
-**3D 현장** (시스템은 [3D 현장](site.md). 지금은 옛 3D 캠페인의 데이터로 엽니다. 예: `/site.html?site=mokwon_room12`. 3D 에셋은 저장소에 들어 있습니다)
+**3D 현장** (시스템은 [3D 현장](site.md). 지금 사건은 「부정행위」입니다: `/site.html?case=onequestion`. 한 곳만 열 때는 `/site.html?site=oq_floor3`. 옛 3D 캠페인의 현장도 남아 있습니다. 예: `/site.html?site=mokwon_room12`. 3D 에셋은 저장소에 들어 있습니다)
 
 | 방법 | 쓰임 |
 |---|---|

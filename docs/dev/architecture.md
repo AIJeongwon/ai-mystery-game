@@ -13,7 +13,7 @@
 
 | 층 | 선택 |
 |---|---|
-| 서버 | Node.js 20.12 이상, 표준 `node:http`. 프레임워크와 번들러 없음. LLM은 `@anthropic-ai/sdk`로 `claude-haiku-5-5`, effort `low`만 부름(서버에서 고정) |
+| 서버 | Node.js 22 이상, 표준 `node:http`. 프레임워크와 번들러 없음. LLM은 `@anthropic-ai/sdk`로 `claude-haiku-5-5`, effort `low`만 부름(서버에서 고정) |
 | 클라이언트 | 브라우저 기본 ES 모듈(빌드 단계 없음). 지도는 d3, topojson-client, world-atlas(50m)를 Canvas 2D에 그림. 3D 현장(`site.html`)은 three.js(WebGL) |
 | 글꼴·소리·저장 | Pretendard, Noto Serif KR(`node_modules`에서 `/vendor/*`로 내보냄), WebAudio 합성, 브라우저 `localStorage` |
 | 시험·린트 | Node 내장 시험 러너(`node --test`), ESLint 9 |
