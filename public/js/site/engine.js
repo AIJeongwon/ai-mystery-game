@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { newSiteState, loadSite, saveSite, clearSite, saveKeyOf, lockOpen, spotStatus, useSpot, apply, nodeVisible, currentQuestion, questionProgress, runDeadlines, fmtClock, hourOf, daylight, travelTo } from "./state.js";
+import { newSiteState, loadSite, saveSite, clearSite, saveKeyOf, lockOpen, irOn as irSourceOn, spotStatus, useSpot, apply, nodeVisible, currentQuestion, questionProgress, runDeadlines, fmtClock, hourOf, daylight, travelTo } from "./state.js";
 import { makeNav, step, findPath, setBoxEnabled } from "./nav.js";
 import { makeMarker } from "./markers.js";
 import { el, makeHud, choose } from "./hud.js";
@@ -70,6 +70,7 @@ export async function createSite(root, def, opts = {}) {
   canvas.className = "s-canvas";
   root.append(canvas);
   const hud = makeHud(root);
+  hud.plain = Boolean(def.report); // 증거판이 없는 사건: 얻은 것은 수첩에만 적힌다
   hud.setPlace(def.place);
 
   // ── 그리기 ──
@@ -183,7 +184,7 @@ export async function createSite(root, def, opts = {}) {
   let irPulse = null, cineIr = false; // 재현 장면: 답 번호만큼 깜빡인다 (glint가 있으면 등 대신 비친 빛이 깜빡인다)
   if (IR && nodes[IR.node]) {
     irSprite = IR.legacy ? glow([[0, "rgba(255,255,255,1)"], [0.25, "rgba(200,130,255,0.9)"], [1, "rgba(120,40,255,0)"]])
-      : IR.ring ? glow([[0, "rgba(255,60,40,0.0)"], [0.3, "rgba(255,60,40,0.28)"], [0.62, "rgba(255,50,30,0.2)"], [1, "rgba(255,40,30,0)"]], true)
+      : IR.ring ? glow([[0, "rgba(255,60,40,0.0)"], [0.3, "rgba(255,60,40,0.55)"], [0.62, "rgba(255,50,30,0.4)"], [1, "rgba(255,40,30,0)"]], true)
         : glow([[0, "rgba(255,250,240,1)"], [0.22, "rgba(255,70,50,0.95)"], [1, "rgba(255,40,30,0)"]]);
     if (!IR.legacy) solid(irSprite);
     irSprite.position.copy(wpos(IR.node));
@@ -192,9 +193,9 @@ export async function createSite(root, def, opts = {}) {
     scene.add(irSprite);
   }
   const irOn = () => Boolean(irSprite) && (IR.legacy ? !st.flags.device_gone && !st.flags.card_pulled : lockOpen(IR.when, st));
-  const redGlow = (src) => solid(src.ring ? glow([[0, "rgba(255,60,40,0.0)"], [0.3, "rgba(255,60,40,0.28)"], [0.62, "rgba(255,50,30,0.2)"], [1, "rgba(255,40,30,0)"]], true)
+  const redGlow = (src) => solid(src.ring ? glow([[0, "rgba(255,60,40,0.0)"], [0.3, "rgba(255,60,40,0.55)"], [0.62, "rgba(255,50,30,0.4)"], [1, "rgba(255,40,30,0)"]], true)
     : glow([[0, "rgba(255,250,240,1)"], [0.22, "rgba(255,70,50,0.95)"], [1, "rgba(255,40,30,0)"]]));
-  const violetGlow = (src) => solid(src.ring ? glow([[0, "rgba(200,170,255,0.0)"], [0.3, "rgba(205,175,255,0.3)"], [0.62, "rgba(190,160,255,0.2)"], [1, "rgba(160,120,255,0)"]], true, VIOLET_DOT)
+  const violetGlow = (src) => solid(src.ring ? glow([[0, "rgba(200,170,255,0.0)"], [0.3, "rgba(205,175,255,0.6)"], [0.62, "rgba(190,160,255,0.42)"], [1, "rgba(160,120,255,0)"]], true, VIOLET_DOT)
     : glow([[0, "rgba(255,255,255,1)"], [0.22, "rgba(210,180,255,0.95)"], [1, "rgba(150,90,255,0)"]]));
   const irList = []; // { src, pos, red, violet, on }
   for (const [i, src] of IRS.entries()) {
@@ -1395,12 +1396,16 @@ export async function createSite(root, def, opts = {}) {
       if (glint?.parent) glint.visible = Boolean(irPulse) && lit;
     }
     if (irList.length && !cineIr) {
-      const k = 0.82 + 0.18 * Math.sin(performance.now() / 420);
+      const k = 0.76 + 0.24 * Math.sin(performance.now() / 420);
       for (const e of irList) {
         const b = e.src.box;
-        e.on = lockOpen(e.src.when, st) && (!b || (V.x >= b[0] && V.z >= b[1] && V.x <= b[2] && V.z <= b[3]));
+        e.on = irSourceOn(e.src, st) && (!b || (V.x >= b[0] && V.z >= b[1] && V.x <= b[2] && V.z <= b[3]));
         e.red.visible = e.violet.visible = e.on;
         e.red.material.opacity = e.violet.material.opacity = k;
+        // 멀리서도 화면에서 알아볼 수 있게: 1.8m보다 멀어지면 그 거리에서 보이던 크기를 지킨다 (세 배까지)
+        const far = Math.min(3, Math.max(1, Math.hypot(e.pos.x - V.x, e.pos.y - V.y, e.pos.z - V.z) / 1.8));
+        e.red.scale.setScalar((e.src.size ?? 0.11) * far);
+        e.violet.scale.setScalar((e.src.size ?? 0.11) * far);
       }
     }
     if (mode !== "inspect" && mode !== "board") { // 증거판은 화면을 다 덮는다
@@ -1530,10 +1535,10 @@ export async function createSite(root, def, opts = {}) {
   // 처음 들어선 곳에서는 현장 스케치까지 흐르고, 다시 온 곳에서는 짧게 지나간다. 무엇이든 누르면 걷힌다.
   const cineDue = (def.triggers || []).some((tr) => tr.cine && tr.site === def.id && !st.flags[`trig_${tr.id}`] && lockOpen(tr.when, st)); // 들어서자마자 장면이 이어진다
   if (!cineDue && (arrived || (firstVisit && def.sketch))) {
-    const long = Boolean(firstVisit && def.sketch), dur = long ? 6.6 : 3.6, fov0 = camera.fov;
+    const long = Boolean(firstVisit && def.sketch), dur = long ? 6.6 : 3.6, hold = long ? 14 : 0, fov0 = camera.fov; // 글이 있으면 읽을 동안 머문다 (누르면 넘어간다)
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const end = hud.arrive({ place: def.place, title: def.title, clock: fmtClock(st.minute), lines: long ? def.sketch : [] });
-    let t = 0, cut = false;
+    let t = 0, cut = false, waited = 0;
     const skip = () => {
       cut = true;
       end(true);
@@ -1541,6 +1546,7 @@ export async function createSite(root, def, opts = {}) {
     window.addEventListener("keydown", skip, { once: true });
     canvas.addEventListener("pointerdown", skip, { once: true });
     anims.push((dt) => {
+      if (!cut && t >= dur - 1 && (waited += dt) < hold) return true;
       t += dt * (cut ? 5 : 1);
       if (t >= dur - 0.9) end();
       const k = still ? 0 : 1 - ease(Math.min(1, t / dur));

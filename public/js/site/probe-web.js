@@ -30,7 +30,7 @@ function figQ14() {
 
 export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
   const W = def.records.web, A = Object.values(def.records.answers || {})[0];
-  const F = makeFrame({ root, kind: "web", title: "노트북", sub: "누구나 볼 수 있는 것들 · 낱말을 넣어 찾는다", prompt: "수첩의 낱말로 찾고, 쓸 대목을 오려 둔다", def, st, save, spent });
+  const F = makeFrame({ root, kind: "web", title: "노트북", sub: def.report ? "누구나 볼 수 있는 것들 · 검색어를 넣어 찾는다" : "누구나 볼 수 있는 것들 · 낱말을 넣어 찾는다", prompt: def.report ? "검색어를 넣어 찾고, 쓸 대목을 오려 둔다" : "수첩의 낱말로 찾고, 쓸 대목을 오려 둔다", def, st, save, spent });
   const me = recOf(st).web;
   let view = { kind: "home", query: "", results: null };
   let sel = null, snapMenu = false;
@@ -93,9 +93,9 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
 
   function drawSide() {
     const terms = webTerms(def, st);
-    put(termsEl, el("h5", "찾아볼 낱말"),
-      terms.length ? terms.map((t, i) => el("button.w-term", { style: { rotate: `${((i * 37) % 5) - 2}deg` }, title: `${t.from}에서`, onclick: () => search(t.text) }, t.text)) : el("p.w-dim", "아직 적어 둔 낱말이 없다."),
-      el("p.w-dim", "수첩에 적힌 낱말이다. 다른 말을 직접 쳐 넣어도 된다."));
+    put(termsEl, el("h5", def.report ? "검색어" : "찾아볼 낱말"),
+      terms.length ? terms.map((t, i) => el("button.w-term", { style: { rotate: `${((i * 37) % 5) - 2}deg` }, title: `${t.from}에서`, onclick: () => search(t.text) }, t.text)) : el("p.w-dim", def.report ? "아직 적어 둔 검색어가 없다." : "아직 적어 둔 낱말이 없다."),
+      el("p.w-dim", def.report ? "수첩에 적힌 말이다. 다른 말을 직접 쳐 넣어도 된다." : "수첩에 적힌 낱말이다. 다른 말을 직접 쳐 넣어도 된다."));
     const cards = webCards(def);
     put(clipsEl, el("h5", "오려 둔 것"),
       el("ul", cards.map((id) => {
@@ -115,14 +115,14 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
       tabEl.textContent = "모아찾기";
       put(addr, el("span", "모아찾기"), view.results ? el("b", ` › “${view.query}”`) : null);
       snapBtn.disabled = true;
-      const input = el("input.w-input", { type: "text", value: view.query || "", placeholder: "찾을 낱말", maxlength: "40", spellcheck: "false", autocomplete: "off" });
+      const input = el("input.w-input", { type: "text", value: view.query || "", placeholder: def.report ? "검색어" : "찾을 낱말", maxlength: "40", spellcheck: "false", autocomplete: "off" });
       const form = el("form.w-form", { onsubmit: (e) => (e.preventDefault(), search(input.value)) }, input, el("button", { type: "submit" }, "찾기"));
       const R = view.results;
       put(viewEl, el(`div.w-page.find${R ? ".has" : ""}`,
         el("div.w-logo", el("b", "모아"), "찾기"), form,
-        !R ? (me.trail.length ? el("div.w-trail", el("span", "찾아본 낱말"), me.trail.map((t) => el("button", { onclick: () => search(t) }, t))) : null)
+        !R ? (me.trail.length ? el("div.w-trail", el("span", def.report ? "찾아본 검색어" : "찾아본 낱말"), me.trail.map((t) => el("button", { onclick: () => search(t) }, t))) : null)
           : R.short ? el("p.w-none", "두 글자 이상 넣는다.")
-          : !R.results.length ? el("p.w-none", `“${R.query}”로 찾은 것이 없다. 수첩에 적힌 낱말을 넣어 본다.`)
+          : !R.results.length ? el("p.w-none", `“${R.query}”로 찾은 것이 없다. ${def.report ? "다른 검색어를 넣어 본다." : "수첩에 적힌 낱말을 넣어 본다."}`)
           : el("ol.w-results", R.results.map((x) => el(`li${x.seen ? ".seen" : ""}`, { onclick: () => go(x.id) }, el("small", x.siteName), el("b", x.title), el("p", x.snippet), x.seen ? el("i", "읽음") : null)))));
       viewEl.scrollTop = 0;
       if (!R) setTimeout(() => input.focus({ preventScroll: true }), 50);
@@ -205,7 +205,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
     }
     sfx.pencil(0.3);
     if (res.partial) {
-      F.slip(`${def.evidence[res.card].title} ${res.have}/${res.total} · 같은 낱말로 찾은 글이 더 있다`, "note", 4600);
+      F.slip(`${def.evidence[res.card].title} ${res.have}/${res.total} · 같은 ${def.report ? "검색어" : "낱말"}로 찾은 글이 더 있다`, "note", 4600);
       save();
     } else F.gain(res);
     draw();

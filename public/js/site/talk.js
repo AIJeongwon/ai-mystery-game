@@ -2,7 +2,7 @@
 // 묻는 말은 자유롭게 쓴다. 증거를 두 장까지 내밀 수 있다. 받아 적을 말에는 밑줄을 긋는다(문장을 누른다).
 // 무엇을 말할 수 있는지는 state.js의 규칙이 정한다. LLM이 없으면 같은 규칙으로 정해 둔 대사를 말한다.
 import { el, typeInto } from "./hud.js";
-import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, sentences, memoLines } from "./state.js";
+import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, dueByAsk, heardIn, sentences, memoLines } from "./state.js";
 import { ask, llm } from "../llm/api.js";
 import { siteNpcRequest, siteNpcTurn } from "../llm/tasks/site-npc.js";
 
@@ -18,6 +18,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
 
   const log = el("div.s-talk-log");
   const tray = el("div.s-talk-tray");
+  const showing = el("p.s-talk-showing"); // 지금 내밀고 있는 것
   const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", spellcheck: "false", autocomplete: "off", placeholder: "무엇을 물을까 (Enter로 묻는다)" });
   const mode = el("span.s-talk-mode");
   const sendBtn = el("button.s-talk-send", { onclick: () => send() }, "묻는다");
@@ -25,6 +26,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     el("div.s-talk-card",
       el("div.s-talk-head", el("b", npc.name), el("span", npc.role), mode, el("button.s-talk-leave", { onclick: () => close() }, "물러난다 (Esc)")),
       log,
+      showing,
       el("div.s-talk-ask", input, sendBtn),
       el("div.s-talk-foot", el("span.s-talk-label", "내밀 것"), tray),
     ));
@@ -44,6 +46,10 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
       },
     }, el("i", id), def.evidence[id]?.title || id)));
     if (!ids.length) tray.append(el("span.dim", "아직 내밀 것이 없다"));
+    showing.replaceChildren(...(picked.length ? [el("em", "내민다"), ...picked.map((id) => el("b", def.evidence[id]?.title || id)), el("small", "다시 누르면 거둔다 · 두 장까지")] : []));
+    showing.hidden = !picked.length;
+    input.placeholder = picked.length ? "이것을 내밀며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" : "무엇을 물을까 (Enter로 묻는다)";
+    sendBtn.textContent = picked.length ? "내민다" : "묻는다";
   }
   function drawMode() {
     mode.textContent = llm.online ? "" : "규칙 모드 · 낱말과 내민 증거에 따라 답한다";
@@ -91,9 +97,12 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     if (llm.online) {
       const r = await ask(siteNpcRequest(def, npc, facts, st, { trust: me.trust, text, shown, memo: memoOf(shown) }));
       if (r.ok) out = acceptNpcReply(npc, ctx, r.data);
-      // 내민 증거가 규칙에 맞는데 모델이 새 말을 꺼내지 않았으면, 그 말은 규칙대로 한다
-      const due = out && !out.revealed.some((id) => !me.said.includes(id)) ? dueByShown(npc, ctx) : null;
+      // 내민 증거가 규칙에 맞는데, 또는 관문으로 적어 둔 물음(must)에 맞게 물었는데 모델이 새 말을 꺼내지 않았으면, 그 말은 규칙대로 한다
+      const quiet = out && !out.revealed.some((id) => !me.said.includes(id));
+      const due = quiet ? dueByShown(npc, ctx) || dueByAsk(npc, ctx) : null;
       if (due) out = { speech: due.say || due.text, revealed: [due.id], trust_delta: out.trust_delta, end: false };
+      // 말은 했는데 표시가 빠진 사실은 한 것으로 친다 (맞게 물은 사람이 카드를 놓치지 않게)
+      if (out) for (const f of heardIn(npc, ctx, out.speech)) if (!out.revealed.includes(f.id)) out.revealed.push(f.id);
       drawMode();
     }
     const byRule = !out;

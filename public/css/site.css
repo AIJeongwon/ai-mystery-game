@@ -98,6 +98,7 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-cine-card i { display: block; margin-top: 12px; font-style: normal; font-family: var(--font-serif); font-size: 18px; letter-spacing: 0.08em; color: #d5dbe6; }
 .s-cine-lines { margin-top: 16px; font-family: var(--font-serif); font-size: 18px; line-height: 1.75; }
 .s-cine-lines p { margin: 0; animation: s-cine-in 0.9s var(--ease) both; }
+.s-cine-more { display: block; margin-top: 18px; font: 12px var(--font-ui); font-style: normal; letter-spacing: 0.04em; opacity: 0.62; animation: s-cine-in 0.9s var(--ease) 4.6s both; }
 @keyframes s-cine-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes s-cine-rule { from { transform: scaleX(0); } }
 @keyframes s-cine-off { to { opacity: 0; } }
@@ -222,6 +223,12 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-talk-chip i { font-style: normal; font-weight: 700; color: var(--pencil); }
 .s-talk-chip.on { background: var(--paper-ink); color: var(--paper); border-color: var(--paper-ink); rotate: -1.2deg; }
 .s-talk-chip.on i { color: #ff9a85; }
+.s-talk-showing { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin: 0 0 6px; padding: 5px 9px; background: rgba(184, 58, 44, 0.08); border-left: 3px solid var(--pencil); font-size: 12.5px; color: var(--paper-ink); }
+.s-talk-showing[hidden] { display: none; }
+.s-talk-showing em { font-style: normal; font-weight: 700; color: var(--pencil); }
+.s-talk-showing b { font-weight: 600; }
+.s-talk-showing b + b::before { content: "· "; font-weight: 400; color: var(--paper-ink-2); }
+.s-talk-showing small { margin-left: auto; color: var(--paper-ink-2); font-size: 11px; }
 
 /* ── 상태에 따라 가리는 것 ── */
 .s-hud[data-mode="inspect"] .s-belt, .s-hud[data-mode="inspect"] .s-question, .s-hud[data-mode="inspect"] .s-dot, .s-hud[data-mode="inspect"] .s-prompt, .s-hud[data-mode="inspect"] .s-bubble, .s-hud[data-mode="inspect"] .s-tool,

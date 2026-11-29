@@ -69,6 +69,7 @@ export function lockOpen(lock, st) {
   if (lock.items && !lock.items.every((id) => st.items.includes(id))) return false;
   if ("holding" in lock && st.holding !== lock.holding) return false;
   if (lock.talked && !(st.npc[lock.talked]?.turns > 0)) return false;
+  if (lock.shown && !lock.shown.every((n) => st.nodes?.[n])) return false; // 지금 세워 둔 것(노드)
   if (lock.hour) {
     const h = hourOf(st.minute);
     if (h < lock.hour[0] || h >= lock.hour[1]) return false;
@@ -89,7 +90,9 @@ export function spotStatus(spot, st) {
 
 // ── 숨은 빛과 숨은 조사점 ──
 // def.ir: [{ id, node, when }] — 맨눈에는 보이지 않는 빛. when이 맞는 동안 켜져 있다.
-export const irLit = (def, st) => (Array.isArray(def.ir) ? def.ir : []).filter((s) => lockOpen(s.when, st)).map((s) => s.id);
+// blocked: 그 조건이 맞는 동안은 무엇인가에 가려 보이지 않는다.
+export const irOn = (src, st) => lockOpen(src.when, st) && !(src.blocked && lockOpen(src.blocked, st));
+export const irLit = (def, st) => (Array.isArray(def.ir) ? def.ir : []).filter((s) => irOn(s, st)).map((s) => s.id);
 // 숨은 조사점(secret)은 표시도 이름도 없다. 맞는 도구를 들고, 그 빛이 켜져 있을 때만 일어난다. (겨누는 것은 엔진이 본다)
 export function scanReady(def, st, spot, tool) {
   if (spot.kind !== "scan" || !(spot.tool === tool || spot.tools?.includes(tool))) return false;
@@ -206,6 +209,18 @@ export function sayable(npc, ctx) {
 export function dueByShown(npc, ctx) {
   if (!ctx.shown?.length) return null;
   return npc.facts.find((f) => !ctx.said.includes(f.id) && (f.rule || []).some((r) => r.shown && ruleMatches(r, ctx))) || null;
+}
+// 물은 말이 `must`로 적어 둔 규칙에 맞는데 아직 하지 않은 말. 맞게 물었는데 모델이 그 말을 꺼내지 않으면(또는 말하고도 표시하지 않으면) 규칙이 대신 말한다.
+// must는 진행이 걸린 관문에만 적는다. 낱말만 맞는다고 모델의 답을 바꾸면 묻지 않은 말이 튀어나온다.
+export function dueByAsk(npc, ctx) {
+  if (!ctx.text) return null;
+  return npc.facts.find((f) => !ctx.said.includes(f.id) && (f.rule || []).some((r) => r.must && r.ask && ruleMatches(r, ctx))) || null;
+}
+// 모델이 어떤 사실을 말하고도 표시하지 않은 것. 사실에 적어 둔 낱말 묶음(mark)이 말 속에 다 있고, 지금 할 수 있는 말이면 한 것으로 친다.
+// 말은 바꾸지 않는다. 카드만 제대로 적힌다.
+export function heardIn(npc, ctx, speech) {
+  const s = String(speech || "");
+  return npc.facts.filter((f) => f.mark && !ctx.said.includes(f.id) && canSay(f, ctx) && f.mark.every((g) => g.some((w) => s.includes(w))));
 }
 // 모델의 답을 검증한다. 말할 수 없는 사실을 밝혔으면 통째로 버린다.
 export function acceptNpcReply(npc, ctx, data) {

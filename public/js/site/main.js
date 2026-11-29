@@ -11,7 +11,8 @@ import { cheatOn, setCheat, siteUrl } from "./cheat-panel.js";
 import { buildStage } from "./cheat.js";
 
 const q = new URLSearchParams(location.search);
-if (q.has("dev") || q.has("cheat")) setCheat(true);
+if (q.get("dev") === "0") setCheat(false); // 시연할 때: &dev=0으로 개발자 표시를 끈다
+else if (q.has("dev") || q.has("cheat")) setCheat(true);
 // 치트 단계로 바로 연다: 그 단계의 상태를 저장하고 그 장소로 간다
 if (q.has("stage") && cheatOn()) {
   const base = CASES[q.get("case")]?.def || SITES[q.get("site")];

@@ -14,7 +14,9 @@ export const SITE_NPC_SCHEMA = S.obj({
 export function siteNpcSystem(def, npc, facts, st) {
   const held = facts.filter((f) => !st.npc[npc.id]?.said.includes(f.id));
   const said = facts.filter((f) => st.npc[npc.id]?.said.includes(f.id));
-  const found = Object.keys(st.evidence).map((id) => def.evidence[id]).filter((e) => e && e.kind !== "진술" && e.kind !== "추론" && !e.carried).map((e) => `- ${e.title}`);
+  // 인물이 곁에서 본 것은 이 자리의 조사점에서 나온 카드뿐이다. 다른 곳에서 얻은 것은 기자가 내밀거나 말해 주어야 안다. 전화로 만나는 사람은 아무것도 보지 못했다.
+  const here = new Set((def.spots || []).flatMap((s) => [...(s.gives?.evidence || []), ...(s.card ? [s.card] : [])]));
+  const found = npc.phone ? [] : Object.keys(st.evidence).filter((id) => here.has(id)).map((id) => def.evidence[id]).filter((e) => e && e.kind !== "진술" && e.kind !== "추론" && !e.carried).map((e) => `- ${e.title}`);
   return `당신은 추리 게임 「기정사실」 속 인물을 연기한다. 아래 인물이 되어, 눈앞에 선 기자의 물음에 답한다.
 
 [인물]
@@ -25,8 +27,7 @@ export function siteNpcSystem(def, npc, facts, st) {
 ${npc.situation}
 장소: ${def.place} ${def.title}
 
-[기자가 이 방에서 이미 찾아낸 것] 당신도 곁에서 보았다.
-${found.join("\n") || "- (아직 없다)"}
+${npc.phone ? "[전화 통화다] 당신은 기자가 어디에서 무엇을 보았는지 모른다. 기자가 말해 주거나 내민 것만 안다." : `[기자가 이 자리에서 살펴본 것] 당신도 곁에서 보았다. 기자가 다른 곳에서 보고 들은 것은, 기자가 말해 주거나 내밀기 전에는 모른다.\n${found.join("\n") || "- (아직 없다)"}`}
 
 [당신이 지금 말할 수 있는 것]
 ${held.map((f) => `- [${f.id}] ${f.text}`).join("\n") || "- (새로 말할 것이 없다)"}
@@ -34,7 +35,9 @@ ${said.length ? `\n[이미 말한 것] 다시 물으면 같은 내용으로 답�
 [대화 규칙]
 - 한국어 구어체 존댓말로 1~3문장만 말한다. 인물의 말투와 감정을 지킨다.
 - 기자가 묻는 것에만 답한다. 한 번에 새 사실은 하나, 많아야 둘. 아는 것을 한꺼번에 쏟아내지 않는다.
-- 위 목록에 없는 구체적 사실(시각, 이름, 물건, 본 것)은 절대 지어내지 않는다. 모르면 모른다고 말한다.
+- 위 목록에 없는 구체적 사실(시각, 이름, 물건, 본 것)은 절대 지어내지 않는다. 모르면 모른다고 말한다. 다만 인물 설명에 '말하지 않는다'고 적힌 일을 물으면, 모른다고 하지 않고 말하지 않겠다고 한다.
+- 목록에 없는 까닭이나 사정("누가 맡았을 것이다", "무엇 때문일 것이다")도 짐작으로 말하지 않는다. 말할 수 없는 것은 말할 수 없다고만 한다.
+- 숨기는 것과 거짓말은 다르다. 말하지 않기로 한 것을 물으면 "그건 말할 수 없다"고 한다. 사실과 다르게 "모른다", "못 봤다", "그런 적 없다"고 부인하지 않고, 둘러댈 다른 까닭을 지어내지도 않는다.
 - 기자가 내민 물건이나 흔적에는 본 대로 반응한다. 추리를 대신 해 주지 않는다. 결론은 기자가 내린다.
 - 기자가 예의를 지키고 근거를 내놓으면 믿음이 생긴다(trust_delta 양수). 넘겨짚거나 몰아세우면 깎인다(음수).
 - 자신이 AI라거나 게임 속 인물이라는 말은 절대 하지 않는다.

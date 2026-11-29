@@ -70,16 +70,21 @@ const cardOk = (st, spec) => {
   const need = spec.endsWith("+"), id = need ? spec.slice(0, -1) : spec;
   return (c) => c === id && (!need || memoLines(st, id).length > 0);
 };
+// 붙인 카드가 그 기준의 카드 묶음을 얼마나 채웠는가: 모두 2, 일부 1, 없음 0
+function ruleSupport(def, st, id) {
+  const R = def.report.rubric?.[id], cards = ownedCards(st);
+  if (!R) return 0;
+  const covered = R.support.filter((g) => g.some((spec) => cards.some(cardOk(st, spec)))).length;
+  return covered === R.support.length ? 2 : covered > 0 ? 1 : 0;
+}
 function rulePoint(def, st, point) {
-  const R = def.report.rubric[point.id], text = reportOf(st).text.trim(), cards = ownedCards(st);
+  const R = def.report.rubric[point.id], text = reportOf(st).text.trim();
   let claim = 0;
   if (text.length >= MIN_TEXT) {
     const hit = R.claim.filter((g) => has(text, g)).length;
     claim = hit === R.claim.length ? 2 : hit >= Math.ceil(R.claim.length / 2) ? 1 : 0;
   }
-  const covered = R.support.filter((g) => g.some((spec) => cards.some(cardOk(st, spec)))).length;
-  let support = covered === R.support.length ? 2 : covered > 0 ? 1 : 0;
-  if (!claim) support = 0; // 밝히지 못한 것은 받칠 수 없다
+  const support = claim ? ruleSupport(def, st, point.id) : 0; // 밝히지 못한 것은 받칠 수 없다
   const note = !claim ? "글에 없다." : claim === 1 ? "핵심 하나가 빠졌다." : support === 2 ? "밝혔다. 근거도 받친다." : support === 1 ? "밝혔다. 다만 근거가 일부만 받친다." : "밝혔다. 그런데 받칠 근거가 붙어 있지 않다.";
   return { id: point.id, claim, support, note };
 }
@@ -100,6 +105,7 @@ export function ruleVerdict(def, st) {
 // ── 평가를 받아들인다 ──
 // LLM의 답을 검증한다. 형식이 어긋나면 null(규칙 평가로 넘어간다).
 // 쓰지 않은 글과 근거 없는 주장은 모델이 뭐라 하든 규칙이 깎는다: 빈 글은 0점, 붙인 카드가 없으면 support 0.
+// 근거 점수의 바닥은 규칙이 정한다: 그 기준의 카드 묶음이 붙어 있으면 모델이 낮게 매겨도 그만큼은 준다 (모델은 묶음에 없는 카드를 더 쳐 줄 수 있다).
 export function acceptVerdict(def, st, data) {
   if (!data || !Array.isArray(data.points) || !Array.isArray(data.accused)) return null;
   const known = new Set((def.report.innocents || []).map((p) => p.id));
@@ -109,7 +115,7 @@ export function acceptVerdict(def, st, data) {
     const g = data.points.find((x) => x && x.id === p.id);
     if (!g || ![0, 1, 2].includes(g.claim) || ![0, 1, 2].includes(g.support)) return null;
     const claim = blank ? 0 : g.claim;
-    points.push({ id: p.id, claim, support: !claim || bare ? 0 : g.support, note: String(g.note || "").slice(0, 400) });
+    points.push({ id: p.id, claim, support: !claim || bare ? 0 : Math.max(g.support, ruleSupport(def, st, p.id)), note: String(g.note || "").slice(0, 400) });
   }
   return { points, accused: [...new Set(data.accused.map(String).filter((id) => known.has(id)))], summary: String(data.summary || "").slice(0, 600) };
 }
@@ -128,9 +134,22 @@ export function endingOf(def, verdict) {
   const t = tally(verdict);
   if (verdict.accused.length) return "wrong"; //                          엉뚱한 사람을 지목했다
   if (t.proven >= t.total - 1) return "solved"; //                        밝혀냈다 (넷 가운데 셋)
-  if (t.proven >= 1 || t.fair >= t.total - 1) return "partial"; //        일부만
+  // 일부만: 둘을 밝혔거나, 셋을 얼추 받쳤거나, 하나를 밝히고 하나를 더 얼추 받쳤다. 하나만 밝히고 만 글은 기사가 되지 못한다.
+  if (t.proven >= 2 || t.fair >= t.total - 1 || (t.proven >= 1 && t.fair >= Math.ceil(t.total / 2))) return "partial";
   if (t.right >= Math.ceil(t.total / 2)) return "guess"; //               맞혔지만 근거가 없다
   return "blank";
+}
+
+// 내기 전에 보여 줄 '취재한 만큼'. 답과 상관없이 내가 한 일만 센다. 남은 것이 몇인지는 알려 주지 않는다 (약도의 곳은 처음부터 다 보이므로 센다).
+export function coverage(def, st) {
+  const places = def.places || [];
+  return {
+    places: places.filter((p) => st.visits?.[p.site]).length, placesAll: places.length,
+    talked: Object.values(st.npc || {}).filter((n) => n.turns > 0).length,
+    cards: Object.keys(st.evidence).filter((id) => def.evidence[id]).length,
+    memos: Object.keys(st.evidence).filter((id) => memoLines(st, id).length).length,
+    attached: ownedCards(st).length,
+  };
 }
 
 // 낸다. 한 번뿐이다. graded가 없으면 규칙 평가를 쓴다.

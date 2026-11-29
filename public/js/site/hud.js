@@ -133,7 +133,7 @@ export function makeHud(root) {
     const t = el(`div.s-toast.evidence${note ? ".note" : ""}`,
       photo ? el("img", { src: photo, alt: "" }) : null,
       el("span.s-ev-no", id),
-      el("div", el("b", ev.title), el("small", note ? "추론 · 증거판에 쪽지가 붙었다" : `${ev.kind} · 수첩에 적고 판에 꽂았다`)));
+      el("div", el("b", ev.title), el("small", note ? "추론 · 증거판에 쪽지가 붙었다" : hud.plain ? `${ev.kind} · 수첩에 적었다` : `${ev.kind} · 수첩에 적고 판에 꽂았다`)));
     toasts.append(t);
     setTimeout(() => {
       const to = belt.querySelector('[data-k="board"]')?.getBoundingClientRect(), from = t.getBoundingClientRect();
@@ -164,7 +164,8 @@ export function makeHud(root) {
       p.style.animationDelay = `${1.7 + i * 1.2}s`;
       return p;
     }));
-    const cine = el("div.s-cine", el("div.s-cine-bar.top"), el("div.s-cine-bar.bot"), el("div.s-cine-card", el("small", region), el("b", title), el("i", clock), text));
+    const more = lines.length ? el("em.s-cine-more", "아무 키나 누르면 넘어간다") : "";
+    const cine = el("div.s-cine", el("div.s-cine-bar.top"), el("div.s-cine-bar.bot"), el("div.s-cine-card", el("small", region), el("b", title), el("i", clock), text, more));
     layer.append(cine);
     layer.classList.add("cine");
     let gone = false;
