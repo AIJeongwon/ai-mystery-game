@@ -289,7 +289,7 @@ export function peoplePage(def, st) {
     out.push({
       id: p.id, npc: p.npc || null, name: npc?.name || p.name, role: npc?.role || p.role, photo: p.photo || null, unknown: Boolean(p.unknown), where: p.where || "",
       lines: (p.lines || []).filter((l) => typeof l === "string" || lockOpen(l.when, st)).map((l) => l.text || l),
-      mood: npc ? moodOf(me?.trust ?? npc.trust ?? 50) : null, met: Boolean(me?.turns),
+      mood: npc && (!def.report || (me?.turns && !npc.phone)) ? moodOf(me?.trust ?? npc.trust ?? 50) : null, // 「부정행위」: 만나지 않은 사람과 전화 너머의 사람은 모습을 적지 않는다 met: Boolean(me?.turns),
       said: npc ? st.statements.filter((s) => s.who === npc.name) : [],
       unasked: npc ? unasked(def, st, npc) : [],
     });

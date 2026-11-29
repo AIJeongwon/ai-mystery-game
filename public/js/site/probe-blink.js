@@ -10,7 +10,7 @@ const VW = 768, VH = 480; // 녹화 화면의 크기
 const CW = 29; // 정답표와 띠의 한 칸 너비
 const ON = 350, CYCLE = 700; // 번쩍임 한 번: 0.35초 켜지고 0.35초 꺼진다 (밀리초)
 const LEAD = 1.5; // 빨리 돌리다가도 번쩍임의 이만큼 앞(영상 속 초)에서 제 빠르기로 돌아온다
-const NEAR = 20; // 번쩍임이 끝나고 이만큼(영상 속 초)이 지나기 전까지 그 번쩍임을 찍을 수 있다
+const NEAR = 45; // 번쩍임이 끝나고 이만큼(영상 속 초)이 지나기 전까지 그 번쩍임을 찍을 수 있다
 const SPEEDS = [1, 8, 32];
 const ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째", "열째"];
 const ord = (i) => ORD[i] || `${i + 1}번째`;
@@ -224,11 +224,11 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     el("button.k-btn", { type: "button", onclick: () => jump(-30) }, "◀◀ 30초 뒤로"),
     el("button.k-btn", { type: "button", onclick: () => jump(30) }, "30초 앞으로 ▶▶"),
     el("div.k-speeds", el("em", "빠르기"), speedBtns)));
-  const lastEl = el("p.k-last");
+  const lastEl = el("p.k-last"), nowEl = el("p.k-now");
   const stampBtns = [1, 2, 3, 4, 5].map((n) => el("button.k-stamp", { type: "button", "aria-label": `${n}번 번쩍였다고 찍는다`, onclick: () => stampNow(n) }, el("b", String(n)), "번"));
   const countEl = el("div.k-count",
     el("div.k-count-say", el("h5", M ? "본 것을 적는다" : "방금 본 것을 센다"), el("p", M ? "화면에서 본 것을 그 자리에서 숫자로 찍어 둘 수 있다. 놓쳤으면 되감아 다시 본다." : "번쩍임이 지나간 바로 뒤에, 유리창이 몇 번 번쩍였는지 찍는다. 놓쳤으면 되감아 다시 본다."), lastEl),
-    el("div.k-stamps", stampBtns, el("small", "자판의 ", el("kbd", "1"), " ~ ", el("kbd", "5"), " 로도 찍는다")));
+    el("div.k-stamps", stampBtns, el("small", "자판의 ", el("kbd", "1"), " ~ ", el("kbd", "5"), " 로도 찍는다"), nowEl));
 
   // ── 오른쪽: 정답표와 띠 ──
   const keyEl = el("div.k-keys"), strip = el("div.k-strip");
@@ -284,6 +284,10 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     knobEl.style.left = pct;
     scrub.setAttribute("aria-valuenow", String(whole));
     scrub.setAttribute("aria-valuetext", timeEl.textContent);
+    // 숫자는 방금 지나간 번쩍임 하나에 적힌다. 어느 것에 적히는지 늘 보여 준다.
+    const near = locked() ? -1 : nearBurst();
+    text(nowEl, near >= 0 ? `지금 찍으면 ${hhmm(B.bursts[near].at)}에 본 것으로 적힌다.` : "번쩍임을 본 바로 뒤에 찍는다. 띠의 칸을 눌러 고칠 수도 있다.");
+    nowEl.classList.toggle("on", near >= 0);
   }
   // 영상 속 시간으로 sec초 나아간다. 빨리 돌리던 중에 번쩍임이 다가오면 그 앞에서 제 빠르기로 돌아온다.
   function advance(sec) {
@@ -354,6 +358,10 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
   const toggle = () => (playing ? pause() : play());
   function seekTo(sec) {
     pos = Math.max(0, Math.min(dur, Number(sec) || 0));
+    if (resumeAt != null) { // 느리게 돌던 대목을 벗어났다. 고른 빠르기로 돌아간다 (그대로 두면 다음 걸음에 그 대목 끝으로 끌려간다)
+      resumeAt = null;
+      speed = cruise;
+    }
     paint();
     sync();
     return state();
@@ -407,7 +415,8 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
       F.slip(M ? "여기에는 찍을 것이 없다." : "여기에는 셀 것이 없다. 번쩍임을 본 바로 뒤에 찍는다.");
       return false;
     }
-    lastNote = `${hhmm(B.bursts[i].at)}의 번쩍임을 ${n}번으로 찍었다.`;
+    const had = blinkView(def, st, id).cells[i]?.n != null;
+    lastNote = had ? `${hhmm(B.bursts[i].at)}에 찍어 둔 것을 ${n}번으로 고쳤다.` : `${hhmm(B.bursts[i].at)}의 번쩍임을 ${n}번으로 찍었다.`;
     return stamp(i, n);
   }
   function slide(q) {

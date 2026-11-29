@@ -28,6 +28,13 @@ function figQ14() {
     el("ol", [1, 2, 3, 4, 5].map((n) => el("li", el("i", CIRCLED[n]), String(n)))));
 }
 
+// 받침에 맞춘 '로/으로' (ㄹ 받침과 받침 없는 말은 '로')
+const ro = (word) => {
+  const c = String(word).trim().charCodeAt(String(word).trim().length - 1);
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return "(으)로";
+  const tail = (c - 0xac00) % 28;
+  return tail === 0 || tail === 8 ? "로" : "으로";
+};
 export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
   const W = def.records.web, A = Object.values(def.records.answers || {})[0];
   const F = makeFrame({ root, kind: "web", title: "노트북", sub: def.report ? "누구나 볼 수 있는 것들 · 검색어를 넣어 찾는다" : "누구나 볼 수 있는 것들 · 낱말을 넣어 찾는다", prompt: def.report ? "검색어를 넣어 찾고, 쓸 대목을 오려 둔다" : "수첩의 낱말로 찾고, 쓸 대목을 오려 둔다", def, st, save, spent });
@@ -122,7 +129,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
         el("div.w-logo", el("b", "모아"), "찾기"), form,
         !R ? (me.trail.length ? el("div.w-trail", el("span", def.report ? "찾아본 검색어" : "찾아본 낱말"), me.trail.map((t) => el("button", { onclick: () => search(t) }, t))) : null)
           : R.short ? el("p.w-none", "두 글자 이상 넣는다.")
-          : !R.results.length ? el("p.w-none", `“${R.query}”로 찾은 것이 없다. ${def.report ? "다른 검색어를 넣어 본다." : "수첩에 적힌 낱말을 넣어 본다."}`)
+          : !R.results.length ? el("p.w-none", `“${R.query}”${ro(R.query)} 찾은 것이 없다. ${def.report ? "다른 검색어를 넣어 본다." : "수첩에 적힌 낱말을 넣어 본다."}`)
           : el("ol.w-results", R.results.map((x) => el(`li${x.seen ? ".seen" : ""}`, { onclick: () => go(x.id) }, el("small", x.siteName), el("b", x.title), el("p", x.snippet), x.seen ? el("i", "읽음") : null)))));
       viewEl.scrollTop = 0;
       if (!R) setTimeout(() => input.focus({ preventScroll: true }), 50);

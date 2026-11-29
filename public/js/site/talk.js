@@ -22,9 +22,9 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
   const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", spellcheck: "false", autocomplete: "off", placeholder: "무엇을 물을까 (Enter로 묻는다)" });
   const mode = el("span.s-talk-mode");
   const sendBtn = el("button.s-talk-send", { onclick: () => send() }, "묻는다");
-  const layer = el("div.s-talk",
+  const layer = el(`div.s-talk${npc.phone ? ".phone" : ""}`,
     el("div.s-talk-card",
-      el("div.s-talk-head", el("b", npc.name), el("span", npc.role), mode, el("button.s-talk-leave", { onclick: () => close() }, "물러난다 (Esc)")),
+      el("div.s-talk-head", el("b", npc.name), el("span", npc.role), npc.phone ? el("em.s-talk-call", "전화 통화 중") : null, mode, el("button.s-talk-leave", { onclick: () => close() }, "물러난다 (Esc)")),
       log,
       showing,
       el("div.s-talk-ask", input, sendBtn),

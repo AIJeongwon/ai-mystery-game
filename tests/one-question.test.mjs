@@ -408,7 +408,8 @@ test("숨은 반응: 연구실의 빛, 숨은 누리집, 내민 카드에 대한
   assert.equal(dueByShown(pyeon, ctx({ flags: { pyeon_helps: true }, shown: ["E1"] }))?.id, "p7");
   assert.equal(dueByShown(pyeon, ctx({ shown: ["E1"] })), null, "아직 돕기로 하지 않았으면 켜 주지 않는다");
   assert.equal(dueByShown(pyeon, ctx({ flags: { pyeon_helps: true }, shown: ["E1"], said: ["p7"] }))?.id ?? null, null, "이미 한 말은 다시 꺼내지 않는다");
-  assert.equal(dueByShown(taeyun, ctx({ shown: ["E1"], said: ["t1", "t2"] }))?.id, "t6");
+  assert.equal(dueByShown(taeyun, ctx({ shown: ["E2"], said: ["t1", "t2"] }))?.id, "t6");
+  for (const c of ["E1", "X1", "X2"]) assert.notEqual(dueByShown(taeyun, ctx({ shown: [c], said: ["t1", "t2"] }))?.id, "t6", "렌즈 너머로 12시험실 천장을 보지 않은 사람에게 렌즈를 먼저 말해 주지 않는다");
   assert.equal(dueByShown(taeyun, ctx({ shown: ["T3"], said: ["t1", "t2"] })), null, "렌즈 통만으로는 입을 열지 않는다");
 });
 
@@ -771,7 +772,7 @@ test("마지막 평가: 렌즈만 밝혀도 알아본 방법은 밝힌 것이고
   assert.deepEqual([see(ruleVerdict(CASE, st)).claim, see(ruleVerdict(CASE, st)).support], [2, 1]);
   st = full();
   write(st, "태윤은 깜박이는 불빛을 그냥 눈으로 보았다. 시력이 좋았기 때문이다.", ["T3", "L1"]);
-  assert.equal(see(ruleVerdict(CASE, st)).claim, 1);
+  assert.equal(see(ruleVerdict(CASE, st)).claim, 0, "맨눈으로 보았다는 글은 밝힌 것이 아니다");
 });
 
 test("인물 연기 입력: 곁에서 본 것은 이 자리의 것뿐이고, 전화 너머의 사람은 아무것도 보지 못했다", () => {
@@ -815,4 +816,80 @@ test("맞게 물었는데 모델이 말을 꺼내지 않으면 규칙이 대신 
   assert.deepEqual(heardIn(taeyun, tctx("오늘 날씨 어때요?"), "은결이는 아무것도 안 했어요."), [], "지금 할 수 없는 말은 표시되지 않는다");
   assert.deepEqual(heardIn(taeyun, tctx("자수 글은 왜 올리셨어요?"), "제가 한 일이니까요."), []);
   assert.deepEqual(heardIn(pyeon, ctx("12시험실 화면만 왜 흑백이었어요?", { M1: 1 }), "흑백으로 나온 건 봤습니다. 고장이겠거니 했어요.").map((f) => f.id), ["p2"]);
+});
+
+test("논리 감사에서 고친 것: 틀린 메모는 받치지 못하고, 사람의 것을 말한 문장은 지목이 아니다", () => {
+  const pairs = (v) => Object.fromEntries(v.points.map((a) => [a.id, [a.claim, a.support]]));
+  // 영상에서 한 칸만, 그것도 틀리게 찍은 메모는 영상 카드를 근거로 만들지 못한다
+  let st = full();
+  st.memo.D1 = { count: "내가 센 번쩍임: 11:16 1번" };
+  write(st, R.sample.text, R.sample.cards);
+  assert.deepEqual(pairs(ruleVerdict(CASE, st)).p_send, [2, 1]);
+  const good = { points: R.points.map((p) => ({ id: p.id, claim: 2, support: 0, note: "" })), accused: [], summary: "" };
+  assert.equal(acceptVerdict(CASE, st, good).points[0].support, 1, "모델이 0을 매겼을 때 규칙이 올려 주는 것도 맞는 메모까지만이다");
+  // 여섯 칸을 맞게 세었으면 된다 (한두 칸은 놓칠 수 있다)
+  st = full();
+  st.memo.D1 = { count: "내가 센 번쩍임: 11:16 5번 · 11:20 3번 · 11:24 1번 · 11:28 4번 · 11:32 4번 · 11:36 5번" };
+  write(st, R.sample.text, R.sample.cards);
+  assert.deepEqual(pairs(ruleVerdict(CASE, st)).p_send, [2, 2]);
+  // 펜을 다른 줄에 놓아 본 메모는 14번의 까닭을 받치지 못한다
+  st = full();
+  st.memo.G1 = { cover: "문제지의 「(가) x는 방정식 x² − 6x + 8 = 0의 해이다.」 줄에 펜을 놓아 보았다" };
+  write(st, R.sample.text, R.sample.cards);
+  assert.deepEqual(pairs(ruleVerdict(CASE, st)).p_wrong, [2, 1]);
+
+  // 문제지가 찍혔다는 것은 정지 화면을 붙여야 받쳐진다
+  st = full();
+  write(st, "천장의 카메라가 9번 자리의 문제지를 찍었고, 답을 만든 쪽은 그 화면으로 문제를 읽었다.", ["C2", "M1"]);
+  assert.deepEqual(pairs(ruleVerdict(CASE, st)).p_read, [2, 1]);
+  assert.deepEqual(pairs(ruleVerdict(CASE, st)).p_send, [0, 0], "낱말 하나로 '일부'를 주지 않는다");
+
+  // 수법을 설명하는 문장에 이름이 들어 있다고 지목이 되지는 않는다
+  const accusedOf = (text) => {
+    const s2 = full();
+    write(s2, text);
+    return ruleVerdict(CASE, s2).accused;
+  };
+  assert.deepEqual(accusedOf("카메라가 9번 자리 표나래의 문제지를 찍었고, 바깥에서 푼 답을 보조등 깜빡임으로 보냈다."), []);
+  assert.deepEqual(accusedOf("감독관이 못 본 사이에 천장 카메라가 적외선으로 답을 보냈다."), []);
+  assert.deepEqual(accusedOf("하지온 연구실의 시제품을 누군가 빼돌렸다."), []);
+  assert.deepEqual(accusedOf("표나래 학생이 태윤을 도왔다."), ["narae"]);
+  assert.deepEqual(accusedOf("렌즈는 하지온이 빼돌려 넘겼다."), ["labhead"]);
+
+  // 말하고도 표시가 빠지면 판이 막히는 관문에는 안전망이 있다
+  const taeyun = CASE.cast.find((n) => n.id === "taeyun"), lab = CASE.cast.find((n) => n.id === "labhead");
+  const c = (text) => ({ trust: 50, shown: [], text, evidence: {}, flags: {}, said: [], turn: 1 });
+  assert.ok(heardIn(taeyun, c("어느 학교였어요?"), "새솔고 12시험실, 17번 자리였어요.").some((f) => f.id === "t2"));
+  assert.ok(heardIn(lab, c("그 렌즈 좀 빌려 볼 수 있을까요?"), "유리판에 끼운 견본이 있어요. 오늘 안에만 돌려주세요.").some((f) => f.id === "l3"));
+  // 정지 화면이 흐린 까닭과 그날 화면이 9번 책상만 잡은 것은 주무관이 본 대로 말한다
+  const pyeon = CASE.cast.find((n) => n.id === "pyeon");
+  assert.equal(dueByShown(pyeon, { ...c(""), flags: { pyeon_helps: true, still_ok: true }, shown: ["G1"], said: ["p1", "p2", "p3", "p4", "p5", "p6"] })?.id, "p8");
+  assert.ok(CASE.evidence.M7 && CASE.evidence.G1.text.includes("화질이 낮다"));
+});
+
+test("처음 하는 사람이 막힌 곳: 물음을 던지는 댓글, 넓어진 검색, 만나지 않은 사람의 모습", () => {
+  // 의심하는 댓글은 물음만 던진다. 답을 적지 않는다.
+  const page = CASE.records.web.pages.oreum_confess;
+  const asks = page.blocks.filter((b) => ["c5", "c6"].includes(b.id));
+  assert.equal(asks.length, 2);
+  for (const b of asks) {
+    assert.ok(b.text.includes("?") || b.text.endsWith("틀림."), "물음이다");
+    for (const w of ["카메라", "렌즈", "적외선", "펜", "가려"]) assert.ok(!b.text.includes(w), `댓글이 ${w}를 말하지 않는다`);
+    assert.ok(CASE.evidence[b.clip.card]);
+  }
+  // 카드에서 본 이름을 직접 쳐 넣으면 글이 나온다 (검색어를 대신 띄워 주지는 않는다: 숨은 반응)
+  const st = newSiteState(S.oq_newsroom);
+  assert.ok(webSearch(CASE, st, "온결 입시컨설팅").results.some((r) => r.id === "onkyeol_home"));
+  assert.ok(webSearch(CASE, st, "CCTV").results.length > 0);
+  // 만나지 않은 사람, 전화로만 만나는 사람의 모습은 수첩에 적지 않는다
+  const people = peoplePage(CASE, st);
+  assert.ok(people.filter((p) => !p.met).every((p) => p.mood == null));
+  // 복도 영상을 본 뒤에 주무관이 반응한다 (행정실에서만, 정지 화면을 보기 전까지)
+  const tr = CASE.triggers.find((t) => t.id === "saw_blink");
+  assert.equal(tr.site, "oq_admin");
+  assert.ok(!lockOpen(tr.when, st));
+  apply(st, { evidence: ["D1"] });
+  assert.ok(lockOpen(tr.when, st));
+  // 14번: 보낸 답이 틀렸다는 데까지만 밝힌 글은 '일부'다
+  assert.match(siteVerdictSystem(CASE), /이것만 있으면 claim 1: 받은 쪽이 잘못 옮긴 것이 아니라/);
 });

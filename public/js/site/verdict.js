@@ -66,15 +66,27 @@ export function canSubmit(def, st) {
 // ── 규칙 평가 (LLM이 없을 때) ──
 const has = (text, words) => words.some((w) => text.includes(w));
 const sentencesOf = (text) => String(text).split(/[.!?\n]+/).map((s) => s.trim()).filter(Boolean);
-const cardOk = (st, spec) => {
+// 내 메모가 맞게 적혔는가 (def.report.memoOk). 규칙이 없으면 적혀 있기만 하면 된다.
+function memoRight(rule, lines) {
+  if (!lines.length) return false;
+  if (!rule) return true;
+  const text = lines.join(" / ");
+  if (rule.has && !rule.has.every((w) => text.includes(w))) return false;
+  if (rule.count) {
+    const right = [...text.matchAll(/(\d{1,2}:\d{2}) (\d+)번/g)].filter(([, t, n]) => rule.count[t] === Number(n)).length;
+    if (right < (rule.min ?? Object.keys(rule.count).length)) return false;
+  }
+  return true;
+}
+const cardOk = (def, st, spec) => {
   const need = spec.endsWith("+"), id = need ? spec.slice(0, -1) : spec;
-  return (c) => c === id && (!need || memoLines(st, id).length > 0);
+  return (c) => c === id && (!need || memoRight(def.report.memoOk?.[id], memoLines(st, id)));
 };
 // 붙인 카드가 그 기준의 카드 묶음을 얼마나 채웠는가: 모두 2, 일부 1, 없음 0
 function ruleSupport(def, st, id) {
   const R = def.report.rubric?.[id], cards = ownedCards(st);
   if (!R) return 0;
-  const covered = R.support.filter((g) => g.some((spec) => cards.some(cardOk(st, spec)))).length;
+  const covered = R.support.filter((g) => g.some((spec) => cards.some(cardOk(def, st, spec)))).length;
   return covered === R.support.length ? 2 : covered > 0 ? 1 : 0;
 }
 function rulePoint(def, st, point) {
@@ -82,18 +94,30 @@ function rulePoint(def, st, point) {
   let claim = 0;
   if (text.length >= MIN_TEXT) {
     const hit = R.claim.filter((g) => has(text, g)).length;
-    claim = hit === R.claim.length ? 2 : hit >= Math.ceil(R.claim.length / 2) ? 1 : 0;
+    const n = R.claim.length;
+    claim = hit === n ? 2 : n >= 3 && hit >= n - 1 ? 1 : 0; // 묶음이 둘뿐인 기준은 낱말 하나로 '일부'를 주지 않는다
   }
   const support = claim ? ruleSupport(def, st, point.id) : 0; // 밝히지 못한 것은 받칠 수 없다
   const note = !claim ? "글에 없다." : claim === 1 ? "핵심 하나가 빠졌다." : support === 2 ? "밝혔다. 근거도 받친다." : support === 1 ? "밝혔다. 다만 근거가 일부만 받친다." : "밝혔다. 그런데 받칠 근거가 붙어 있지 않다.";
   return { id: point.id, claim, support, note };
 }
 // 가담하지 않은 사람을 범인이나 공범으로 적었는가 (문장 단위로 본다)
+// 이름 뒤에 탓하는 말이 와야 한다. "표나래의 문제지", "하지온 연구실의 시제품"처럼 그 사람의 것을 말한 대목은 지목이 아니다.
+const owns = (rest) => /^[^,]{0,6}의(\s|$)/.test(rest);
+function namedAsCulprit(s, keys, blame) {
+  for (const k of keys) {
+    for (let i = s.indexOf(k); i >= 0; i = s.indexOf(k, i + 1)) {
+      const rest = s.slice(i + k.length);
+      if (!owns(rest) && has(rest, blame)) return true;
+    }
+  }
+  return false;
+}
 export function ruleAccused(def, st) {
   const R = def.report, out = [];
   for (const s of sentencesOf(reportOf(st).text)) {
     for (const p of R.innocents || []) {
-      if (!out.includes(p.id) && has(s, p.keys) && has(s, R.blame || []) && !has(s, R.clear || [])) out.push(p.id);
+      if (!out.includes(p.id) && namedAsCulprit(s, p.keys, R.blame || []) && !has(s, R.clear || [])) out.push(p.id);
     }
   }
   return out;

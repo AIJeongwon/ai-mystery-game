@@ -39,7 +39,7 @@ export function makeHud(root) {
   const clock = el("div.s-clock");
   const question = el("div.s-question");
   const dot = el("div.s-dot");
-  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "마우스로 둘러본다"), el("span.held", el("kbd", "Esc"), "마우스를 놓는다"));
+  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "마우스로 둘러본다", el("kbd", "W A S D"), "걷는다"), el("span.held", el("kbd", "W A S D"), "걷는다", el("kbd", "Esc"), "마우스를 놓는다"));
   const prompt = el("div.s-prompt.off");
   const caption = el("div.s-caption.off");
   const toasts = el("div.s-toasts");
