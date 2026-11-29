@@ -51,14 +51,14 @@ public/js/
     press/     base notebook investigate trust disclosure travel money reach judge publish
                readership aftermath growth bureaus staff settlement draft
   llm/         api(호출, 재시도, 연결 상태, 접속 코드)  world-rules(모든 프롬프트의 세계 규칙)
-    tasks/     작업별 스키마와 요청 조립. limits.js에 작업 목록과 출력 상한
+    tasks/     작업별 스키마와 요청 조립. limits.js에 작업 목록과 출력 상한. 3D 현장의 요청(site-npc.js, site-verdict.js)은 prompts.js를 거치지 않고 site/talk와 site/report가 직접 가져오며, 서버 작업 이름은 npc와 judge를 함께 쓴다
   campaign/    engine(비트 진행, 목표 평가)  chapters(장 등록. 목록 순서 = 진행 순서)
-    prologue/  ch1/    장마다 폴더 하나. prologue는 3D 현장까지 데려가는 목표만 가진다(field: true. 옛 3D 캠페인의 장)
+    prologue/  ch1/    장마다 폴더 하나. prologue는 지도의 사건(지금은 「부정행위」)의 현장까지 데려가는 목표만 가진다(field: true. 이름만 옛 저장과 맞추려고 prologue다)
   ui/          dom map hud drawers panels manage detail interview editor cutscene casefile title
                nation(국가 지도: 시·도, 사건 핀, 개요, 떠나는 연출)  fieldwork(현장 취재 모드: 세계지도 → 국가 지도 → 사건 → 현장을 잇는다. 지도 위의 '속보' 띠도 여기서 단다)
                rain(타이틀 화면의 비와 번개. 타이틀이 가려지면 멈춘다)
   site/        3D 현장 (설명은 docs/dev/site.md. site.html에서 따로 열린다. 본 게임에서는 ui/fieldwork가 주소로 넘어오고, 약도의 "세계지도로 나간다"가 /?resume으로 돌아간다.
-               저장은 따로다: 본 게임은 현장의 저장에서 지금 있는 곳과 시각만 읽는다)
+               저장은 따로다: 본 게임은 현장의 저장에서 지금 있는 곳과 시각, 끝냈는지만 읽는다)
                main engine(불러오기, 이동, 조사점, 빛) state(규칙. 화면을 모름) nav(길 찾기, 충돌)
                markers(색연필 표시) inspect(3D 열람) talk(대화 덮개) npc hud props ambience
                reason(잇기·판본 비교·시간 띠·빈칸 추리·수첩 쪽의 규칙. 화면을 모름)
@@ -69,11 +69,13 @@ public/js/
                desk(2D 책상. 옛 캠페인에서 조사 방식 화면을 여는 곳. three.js와 engine을 불러오지 않고, 수첩과 증거판은 그대로 쓴다)
                travel(약도. 장소를 옮긴다. 갈 수 있는 곳과 걸리는 시간은 state가 정한다)
                fx(장소의 공기: 떨어지는 은행잎, 떠다니는 먼지. 규칙과 무관한 꾸밈이다)
+                report(추리 노트: 쓰기, 근거 붙이기, 내기, 결말과 첨삭) verdict(마지막 추리의 규칙: 규칙 평가, LLM 답 검증, 결말. 화면을 모름)
+                cheat(개발자 치트의 규칙. 화면을 모름) cheat-panel(치트 판. 주소의 &dev로 켠다)
                현장의 내용(조사점, 인물, 열람, 물음, 시한, 연결, 추리, 기록)은 data/sites/에 있다. one-question.js가 「부정행위」이고, 나머지는 옛 3D 캠페인의 데이터다
                index.js가 현장 목록(SITES)과 사건 목록(CASES)을 모은다. kind가 "desk"이면 main이 engine 대신 desk를 연다
-               save가 같은 현장들은 한 사건이다(옛 데이터의 prologue 네 장소). 상태 하나를 함께 쓰고,
+               save가 같은 현장들은 한 사건이다(「부정행위」의 다섯 장소, 옛 데이터의 prologue 네 장소). 상태 하나를 함께 쓰고,
                장소를 옮길 때마다 페이지를 새로 연다. 다음 사건으로는 state.carryInto가 상태를 넘긴다
-               수첩과 증거판의 스타일은 css/site-paper.css, 조사 방식 화면과 책상은 css/site-probe.css
+               스타일: 현장 화면 css/site.css, 수첩과 증거판 css/site-paper.css, 조사 방식 화면과 책상 css/site-probe.css(깜빡임 읽기 site-probe-blink.css, 정지 화면 site-probe-still.css), 추리 노트 css/site-report.css
 tests/         시험. LLM을 부르지 않음
 tools/         regression balance probe / share share-check guest-preview / process-art
                build-admin1(시·도 경계 자료 만들기: Natural Earth 10m admin-1 → public/assets/geo/admin1-<나라 번호>.json)
@@ -86,6 +88,10 @@ tools/         regression balance probe / share share-check guest-preview / proc
 
 `sim/world.js`, `sim/press.js`, `data/world.js`, `data/templates.js`, `llm/prompts.js`, `campaign/chapter1.js`, `campaign/prologue.js`는 폴더 안의 파일을 모아 다시 내보내기만 합니다.
 
+- 다른 영역에서는 묶음 파일을 가져옵니다(`import { publish } from "../sim/press.js"`). **같은 폴더 안에서는 옆 파일을 직접 가져옵니다**(`sim/press/publish.js`에서 `import { notes } from "./notebook.js"`). 묶음 파일을 가져오면 서로 물립니다.
+- 있는 파일에 함수를 더할 때는 `export`만 붙이면 됩니다(묶음 파일은 `export *`). 폴더에 파일을 새로 만들면 묶음 파일에 한 줄을 더합니다.
+- `data`는 다른 영역을 가져오지 않습니다. `sim`과 장 정의(`campaign/<장>/`)는 `ui`를 가져오지 않고, 화면에 알릴 일은 이벤트로 내보냅니다. 그래서 규칙 엔진은 Node에서 그대로 돌고, 시험·밸런스 봇·회귀 도구가 이 성질에 기대고 있습니다. 화면을 아는 캠페인 코드는 `campaign/engine.js`뿐입니다.
+
 ### 현장 취재 모드
 
 `core/store.js`의 `FIELD_CHAPTERS`에 든 장(지금은 `prologue`. 옛 저장과 맞추려고 둔 이름이고, 지도에 뜨는 사건은 「부정행위」)에서는 본 게임이 **현장 취재 모드**로 열립니다. `main.js`가 세계의 시계를 돌리지 않고, `ui/fieldwork.js`가 `#screen-game`에 `field`를 붙여 경영 화면을 치웁니다(`css/nation.css`). 세계지도는 `ui/map.js`의 `setField()`로 사건 수와 들어갈 수 있는 나라를 띄우고, 나라를 누르면(`map:country`) `ui/nation.js`의 국가 지도가 열립니다.
@@ -95,10 +101,6 @@ tools/         regression balance probe / share share-check guest-preview / proc
 - 현장으로 떠나면 페이지가 `/site.html?case=<사건>`으로 바뀝니다. 처음 떠날 때와 "처음부터 다시"일 때만 `&fresh`가 붙고, 현장은 그것을 한 번 쓰고 주소에서 뗍니다(새로 고침해도 진행이 지워지지 않게).
 - 진행 표시는 `G.campaign.flags`의 `nationOpened`, `caseSeen`, `departed`입니다. `prologue` 장은 다음 장으로 넘어가지 않습니다(현장의 결과를 본 게임이 받는 방법이 **미정**입니다). 화면에서 되는 것은 [3D 현장](site.md)의 '본 게임에서 들어가기'에 있습니다.
 - 새 사건을 지도에 올리려면 `data/cases.js`의 `CASE_PINS`에 한 줄을 더합니다. `shelved: true`인 핀은 자료만 남고 지도와 속보 띠에 뜨지 않습니다(옛 프롤로그 「시험 전」이 그렇습니다). 한 시·도에는 핀을 하나만 둡니다(시·도를 누르면 그곳의 첫 사건이 열립니다). 새 나라의 지도는 `tools/build-admin1.mjs`의 `COUNTRIES`와 `data/cases.js`의 `NATION_MAPS`에 더하고 도구를 다시 돌립니다.
-
-- 다른 영역에서는 묶음 파일을 가져옵니다(`import { publish } from "../sim/press.js"`). **같은 폴더 안에서는 옆 파일을 직접 가져옵니다**(`sim/press/publish.js`에서 `import { notes } from "./notebook.js"`). 묶음 파일을 가져오면 서로 물립니다.
-- 있는 파일에 함수를 더할 때는 `export`만 붙이면 됩니다(묶음 파일은 `export *`). 폴더에 파일을 새로 만들면 묶음 파일에 한 줄을 더합니다.
-- `data`는 다른 영역을 가져오지 않습니다. `sim`과 장 정의(`campaign/<장>/`)는 `ui`를 가져오지 않고, 화면에 알릴 일은 이벤트로 내보냅니다. 그래서 규칙 엔진은 Node에서 그대로 돌고, 시험·밸런스 봇·회귀 도구가 이 성질에 기대고 있습니다. 화면을 아는 캠페인 코드는 `campaign/engine.js`뿐입니다.
 
 ## 게임 상태 G
 
@@ -175,7 +177,7 @@ tools/         regression balance probe / share share-check guest-preview / proc
 
 - 주석과 화면 문구는 한국어, 식별자는 영어입니다. 들여쓰기 2칸, 줄 끝 LF, UTF-8(`.editorconfig`). 화면 요소는 `ui/dom.js`의 `h("태그.클래스", {속성}, …자식)`으로 만듭니다.
 - 수치 상수는 `data/progress.js`에 모읍니다. 조회수·확률 계산의 계수 일부는 아직 `sim/press/`와 `sim/world/` 안에 있습니다.
-- 무작위는 `core/util.js`의 씨앗 난수(`rand`, `chance`, `pick`)를 씁니다. 같은 씨앗이면 같은 세계가 나와야 시험과 회귀 지문이 성립합니다. `Math.random`은 `sim/canon.js` 한 군데에 남아 있습니다([알려진 문제](../roadmap/known-issues.md) A-17).
+- 무작위는 `core/util.js`의 씨앗 난수(`rand`, `chance`, `pick`)를 씁니다. 같은 씨앗이면 같은 세계가 나와야 시험과 회귀 지문이 성립합니다. 규칙 엔진(`sim/`) 안의 `Math.random`은 `sim/canon.js` 한 군데에 남아 있습니다([알려진 문제](../roadmap/known-issues.md) A-17). 소리와 화면의 꾸밈(`audio.js`, `ui/rain.js`, `site/`의 효과)은 `Math.random`을 그대로 씁니다.
 - LLM이 준 문자열은 `cleanText(문자열, 최대 길이)`로 다듬어 넣습니다.
 
 고친 뒤에는 `npm run check`(린트, 시험, 회귀 지문)를 돌립니다. 자세한 내용은 [검증](testing.md)에 있습니다.

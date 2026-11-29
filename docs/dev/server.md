@@ -10,7 +10,7 @@
 |---|---|
 | `index.js`, `http.js` | 진입점(주소별로 일을 나눔), JSON 응답과 요청 본문 |
 | `config.js`, `tasks.js` | 경로, `.env`, 모델, 한도 값, 토큰 단가(`PRICE`) / 바깥 접속자가 쓸 수 있는 LLM 작업과 출력 상한(`TASK_CAPS`) |
-| `static.js` | `public/`과 `/vendor/*`(`node_modules` 가운데 허용한 다섯 곳: d3, topojson-client, 세계지도 데이터, 글꼴 둘) |
+| `static.js` | `public/`과 `/vendor/*`(`node_modules` 가운데 허용한 여덟 곳: d3, topojson-client, 세계지도 데이터, 글꼴 셋(Pretendard, Noto Serif KR, 나눔손글씨 펜), three.js 본체와 addons) |
 | `access.js`, `limits.js` | 내 PC와 바깥 접속의 구분, 접속 코드 확인과 잠금 / 하루 예산과 사람별 호출 수 집계 |
 | `llm.js`, `health.js` | `/api/llm`, `/api/health` |
 
@@ -20,7 +20,7 @@
 
 | 이름 | 뜻 |
 |---|---|
-| `ANTHROPIC_API_KEY` | Claude API 키. 서버만 읽고 브라우저로 전달되지 않음 |
+| `ANTHROPIC_API_KEY` | Claude API 키(`ANTHROPIC_AUTH_TOKEN`도 받는다). 서버만 읽고 브라우저로 전달되지 않음 |
 | `ACCESS_CODE` | 공유 접속 코드. 없으면 바깥 접속자에게 LLM을 열지 않음 |
 | `DAILY_BUDGET_USD` | 바깥 접속자 전체가 하루에 쓸 수 있는 금액(달러) |
 | `PER_CLIENT_DAILY_CALLS`, `PER_CLIENT_PER_MINUTE` | 한 사람(IP)의 하루·분당 호출 수 |
@@ -28,7 +28,7 @@
 
 ## API
 
-**`GET /api/health`** 내 PC에서 부르면 LLM 사용 가능 여부, 모델, 호출 통계, 한도와 오늘 사용량을 돌려줍니다. 바깥에서 부르면 사용 가능 여부와 까닭(`reason`)만 돌려줍니다: `need_code`, `bad_code`, `locked`, `share_off`, `budget`, `quota`, `rate_limit`, `null`(사용 가능).
+**`GET /api/health`** 내 PC에서 부르면 LLM 사용 가능 여부, 모델, 호출 통계, 한도와 오늘 사용량을 돌려줍니다. 바깥에서 부르면 사용 가능 여부, 모델 이름, 접속 코드가 필요한지(`needCode`), 까닭(`reason`)만 돌려줍니다: `need_code`, `bad_code`, `locked`, `share_off`, `budget`, `quota`, `rate_limit`, `null`(사용 가능).
 
 **`POST /api/llm`** 요청 본문은 512KB 이하의 JSON입니다. `Content-Type`이 `application/json`이 아니면 415로 거절하고, 내 PC에서 온 요청은 `Origin`이 있으면 `Host`와 같아야 합니다(아니면 403). 사용자가 연 다른 사이트가 브라우저를 시켜 이 주소를 부르는 것을 막으려는 것입니다(`crossSite`). 모델과 effort는 요청으로 바꿀 수 없습니다. Claude API 호출은 동시에 8건까지이고 넘치면 줄을 섭니다. SDK는 두 번까지 다시 시도하고 90초에 포기합니다.
 
@@ -41,12 +41,15 @@
 
 | 응답 | 상태 | 본문 |
 |---|---|---|
-| 성공 | 200 | `{ ok: true, data, ms, stop }` |
+| 성공 | 200 | `{ ok: true, data, ms, stop }` (스키마 없이 부르면 `data` 대신 `text`) |
 | 모델 응답을 쓸 수 없음 | 200 | `{ ok: false, error }`: `truncated`, `bad_json`, `refusal`, `empty` |
 | 요청 형식 오류 | 400 | `bad_request` |
+| JSON이 아닌 본문 / 다른 출처(내 PC) | 415 / 403 | `content_type` / `origin` |
+| 본문이 너무 큼 / JSON이 깨짐 | 413 / 400 | `payload too large` / `invalid json` |
 | 접속 코드, API 키 인증 실패 | 401 | `need_code`, `bad_code`, `locked`, `share_off` / `auth` |
 | 한도 | 429 | `budget`, `quota`, `rate_limit` |
 | Claude 쪽 오류, 키 없음 | 502, 503 | `network`, `api_error` / `no_api_key` |
+| 서버 안의 오류 | 500 | `internal` |
 
 ## 접속 코드와 한도
 

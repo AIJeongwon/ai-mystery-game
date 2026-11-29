@@ -124,7 +124,7 @@
 compose.yaml                 공통: 서비스 넷, 볼륨, 네트워크
 compose.override.yaml        개발용(자동 적용): 127.0.0.1 포트, 소스 연결, ACCESS_MODE=local
 compose.prod.yaml            배포용: 80·443, 인증서 볼륨, 자동 재시작
-deploy/web/Dockerfile        의존 패키지 설치 → public/과 지도·글꼴 파일 복사 (두 단계 빌드)
+deploy/web/Dockerfile        의존 패키지 설치 → public/과 /vendor로 내보내는 파일(d3, topojson, 세계지도, 글꼴 셋, three.js 본체와 addons) 복사 (두 단계 빌드. 목록은 server/static.js의 VENDOR와 같게 둔다)
 deploy/web/Caddyfile         게임 파일, /vendor, /api 중계
 deploy/api/Dockerfile
 deploy/db/                   테이블 변경 파일

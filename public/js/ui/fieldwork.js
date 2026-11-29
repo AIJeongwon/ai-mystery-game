@@ -1,5 +1,5 @@
 // 현장 취재 모드 — 세계지도 → 국가 지도 → 사건 개요 → 현장(3D)으로 가는 길을 잇는다.
-// 세계지도에서는 나라를 고르기만 한다. 조사와 대화는 현장에서 한다. (docs/roadmap/direction-proposal.md)
+// 세계지도에서는 나라를 고르기만 한다. 조사와 대화는 현장에서 한다. (docs/dev/site.md의 '본 게임에서 들어가기')
 // 이 파일은 잇기만 한다: 세계지도의 표시는 ui/map.js, 국가 지도는 ui/nation.js, 사건 핀은 data/cases.js, 현장의 저장은 site/state.js.
 import { G, saveGame, fieldMode } from "../core/store.js";
 import { on } from "../core/bus.js";
