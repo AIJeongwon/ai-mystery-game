@@ -65,14 +65,13 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
   const cls = (key, base) => `${base}${isNew(key) ? ".n-new" : ""}`;
   const head = (title, sub) => el("div.n-head", el("h2", title), el("span", sub || `${fmtClock(st.minute)} · ${def.title}`));
 
-  // ── 의문 (채점하지 않는 사건) ── 무엇을 알아내야 하는지만 적혀 있다. 어떻게 알아낼지는 적혀 있지 않다.
+  // ── 목표 (채점하지 않는 사건) ── 목표 하나만 적혀 있다. 무엇을 밝혀야 하는지도, 어떻게 알아낼지도 적혀 있지 않다.
   function pageAsks() {
     const R = def.report, v = reportView(def, st);
-    return [head(def.wording?.tab || "의문", null),
-      el(cls("q:asks", "div.n-qnow"), el("em", def.wording?.now || "알아낼 것"), el("h3", R.hud || R.title), R.intro ? el("p.n-qsub", R.intro) : null),
-      el("ol.n-asks", v.asks.map((q, i) => el("li", el("i", `${i + 1}.`), el("b", q.ask),
-        el("small", v.sent ? "냈다" : q.written ? `내 답을 적어 두었다${q.cards.length ? ` · 근거 ${q.cards.length}장` : ""}` : "아직 적지 않았다")))),
-      el("p.n-dim", v.sent ? `${R.to}에게 냈다. 고칠 수 없다.` : `답은 ${R.title}(B)에 내 말로 적고, 수첩의 카드를 근거로 붙인다. 다 됐다고 생각하면 편집국에서 ${R.to}에게 낸다. 한 번만 낼 수 있다.`)];
+    return [head(def.wording?.tab || "목표", null),
+      el(cls("q:goal", "div.n-qnow"), el("em", def.wording?.now || "목표"), el("h3", v.goal), R.sub ? el("p.n-qsub", R.sub) : null),
+      el("p.n-goal-state", v.sent ? "냈다." : v.written ? `${R.title}에 적어 둔 것이 있다${v.cards.length ? ` · 근거 ${v.cards.length}장` : ""}.` : `${R.title}에는 아직 적은 것이 없다.`),
+      el("p.n-dim", v.sent ? `${R.to}에게 냈다. 고칠 수 없다.` : `알아낸 것은 ${R.title}(B)에 내 말로 적고, 수첩의 카드를 근거로 붙인다. 다 됐다고 생각하면 편집국에서 ${R.to}에게 낸다. 한 번만 낼 수 있다.`)];
   }
 
   // ── 물음 ──

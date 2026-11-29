@@ -32,7 +32,7 @@ test("치트 단계: 단계마다 만든 상태는 그 단계로 읽히고, 다�
 
 test("치트 단계: 건너뛴 상태에서 그 단계의 일이 열려 있다", () => {
   const at = (id) => buildStage(def, id);
-  assert.deepEqual(placesOpen(def, at("start")).map((p) => p.id), ["newsroom"]);
+  assert.deepEqual(placesOpen(def, at("start")).map((p) => p.id), ["newsroom", "taeyun", "saesol", "lab"]);
   const taeyun = at("taeyun");
   assert.ok(placesOpen(def, taeyun).some((p) => p.id === "taeyun"));
   assert.ok("A1" in taeyun.evidence && "K1" in taeyun.evidence);
@@ -52,14 +52,15 @@ test("치트 단계: 건너뛴 상태에서 그 단계의 일이 열려 있다",
   assert.deepEqual(irLit(S.oq_floor3, night).sort(), ["glass", "ring"]);
   // 추리 노트 직전: 본보기 답에 붙일 카드와 메모가 다 있다. 펜은 (나) 줄에 놓여 있다.
   const report = at("report");
-  for (const a of Object.values(def.report.sample.answers)) for (const c of a.cards) assert.ok(c in report.evidence, c);
+  for (const c of def.report.sample.cards) assert.ok(c in report.evidence, c);
   for (const card of Object.keys(def.report.sample.memo)) assert.ok(memoLines(report, card).length, card);
   assert.ok(report.flags.cover_na);
   assert.equal(stillView(def, report, "q14").cover, "na");
-  assert.equal(reportView(def, report).written, 0);
+  assert.equal(reportView(def, report).written, false);
   // 내기 직전: 본보기 답이 적혀 있고, 낼 수 있고, 규칙 평가로는 밝혀낸 결말이다
   const written = at("written");
-  assert.deepEqual(canSubmit(def, written), { ok: true, blank: 0 });
+  assert.deepEqual(canSubmit(def, written), { ok: true, bare: false });
+  assert.equal(reportView(def, written).text, def.report.sample.text);
   assert.equal(endingOf(def, ruleVerdict(def, written)), "solved");
   assert.ok(!written.verdict && !written.flags.verdict_in, "내는 것은 플레이어가 한다");
   // 저녁의 12시험실

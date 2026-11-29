@@ -110,3 +110,10 @@ button.r-chip:hover { border-color: var(--pencil); }
 .n-asks li b { font-weight: 400; }
 .n-memo { color: var(--pencil); }
 .n-memo::before { content: "내 메모 · "; font: 700 11px/30px var(--font-ui); letter-spacing: 0.06em; }
+
+/* 목표 하나, 칸 하나 */
+.r-eyebrow { display: block; font: 700 11.5px var(--font-ui); font-style: normal; letter-spacing: 0.16em; color: var(--pencil); margin-bottom: 6px; }
+.r-goal h3 { font-size: 21px; }
+.r-text.r-one { min-height: 300px; }
+.r-reveal { margin-top: 22px; font-weight: 700; }
+.r-rest { margin-top: 16px; }

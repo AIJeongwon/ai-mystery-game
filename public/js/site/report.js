@@ -1,10 +1,11 @@
-// 추리 노트 — 증거판을 대신하는 화면. 왼쪽에는 모은 카드가 가지런히 놓이고, 오른쪽에는 의문마다 내 말로 답을 쓴다.
-// 게임은 여기서 아무것도 채점하지 않는다. 카드를 어디에 붙이든 받아 준다. 평가는 염 부장에게 낸 뒤에 한 번만 받는다.
-// 낸 뒤: 결말(염 부장의 말) → 12시험실에서 그날의 장면(진상) → 돌아와 첨삭(의문마다 내 답, 평가, 진상).
+// 추리 노트 — 증거판을 대신하는 화면. 왼쪽에는 모은 카드가 가지런히 놓이고, 오른쪽에는 목표 하나와 내 말로 쓰는 칸 하나가 있다.
+// 게임은 여기서 아무것도 채점하지 않는다. 무엇을 밝혀야 하는지도 적혀 있지 않다. 카드는 무엇을 붙이든 받아 준다.
+// 평가는 염 부장에게 낸 뒤에 한 번만 받는다.
+// 낸 뒤: 결말(염 부장의 말) → 12시험실에서 그날의 장면(진상) → 돌아와 첨삭(내 글, 밝혔어야 할 것마다 평가와 진상).
 // 규칙은 site/verdict.js, 평가 요청은 llm/tasks/site-verdict.js. 이 파일은 종이 위에 옮길 뿐이다.
 import { el } from "./hud.js";
 import { fmtClock, viewCard } from "./state.js";
-import { reportView, setAnswer, toggleCard, canSubmit, submitVerdict, acceptVerdict, reviewView, MAX_CARDS, MAX_TEXT } from "./verdict.js";
+import { reportView, setText, toggleCard, canSubmit, submitVerdict, acceptVerdict, reviewView, MAX_CARDS, MAX_TEXT } from "./verdict.js";
 import { ask, llm } from "../llm/api.js";
 import { siteVerdictRequest } from "../llm/tasks/site-verdict.js";
 import { sfx } from "./sfx.js";
@@ -20,7 +21,7 @@ const STARS = ["○○", "●○", "●●"];
 
 export function openReport({ root, def, st, photos = {}, save = () => {} }) {
   const R = def.report;
-  let done = null, active = R.asks[0].id, busy = false, confirm = false, openCard = null;
+  let done = null, busy = false, confirm = false, openCard = null;
 
   const left = el("div.r-cards"), right = el("div.r-sheet"), bar = el("div.r-bar");
   const layer = el("div.r-layer", el("div.r-desk", left, right), bar);
@@ -29,10 +30,8 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
   const owned = () => Object.keys(st.evidence).filter((id) => def.evidence[id]).sort((a, b) => st.evidence[a] - st.evidence[b] || a.localeCompare(b));
 
   // ── 왼쪽: 모은 카드 ──
-  function drawCards(readonly) {
-    const V = reportView(def, st), on = new Set(V.asks.find((a) => a.id === active)?.cards.map((c) => c.id) || []);
-    const used = new Map(); // 카드 → 붙인 의문의 번호들
-    V.asks.forEach((a, i) => a.cards.forEach((c) => used.set(c.id, [...(used.get(c.id) || []), i + 1])));
+  function drawCards() {
+    const V = reportView(def, st), on = new Set(V.cards.map((c) => c.id));
     const ids = owned();
     const out = [el("div.r-cards-head", el("h3", "모은 것"), el("span", `${ids.length}장`))];
     for (const g of GROUPS) {
@@ -42,70 +41,70 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       out.push(el("ul.r-list", list.map((id) => {
         const c = viewCard(def, st, id), open = openCard === id;
         return el(`li.r-card${on.has(id) ? ".on" : ""}${open ? ".open" : ""}`, { "data-id": id },
-          el("button.r-card-main", { onclick: () => ((openCard = open ? null : id), draw()) },
+          el("button.r-card-main", { onclick: () => ((openCard = open ? null : id), drawCards()) },
             photos[id] ? el("img", { src: photos[id], alt: "", draggable: "false" }) : el("i.r-kind", c.kind),
             el("b", c.title),
-            used.has(id) ? el("span.r-used", used.get(id).map((n) => `${n}`).join("·")) : null),
+            on.has(id) ? el("span.r-used", "근거") : null),
           open ? el("div.r-card-body",
             c.who ? el("em", c.who) : null,
             el("p", c.text),
             c.memo.length ? el("div.r-memo", el("em", "내 메모"), c.memo.map((m) => el("p", m))) : null,
             c.source ? el("small", c.source) : null) : null,
-          readonly ? null : el("button.r-pin", { title: on.has(id) ? "뗀다" : "지금 쓰는 의문에 붙인다", onclick: () => attach(id) }, on.has(id) ? "뗀다" : "붙인다"));
+          el("button.r-pin", { title: on.has(id) ? "뗀다" : "근거로 붙인다", onclick: () => attach(id) }, on.has(id) ? "뗀다" : "붙인다"));
       })));
     }
     left.replaceChildren(...out);
   }
   function attach(id) {
-    const res = toggleCard(def, st, active, id);
-    if (res.full) return flash(`의문 하나에는 ${MAX_CARDS}장까지 붙일 수 있다.`);
+    const res = toggleCard(def, st, id);
+    if (res.full) return flash(`근거는 ${MAX_CARDS}장까지 붙일 수 있다.`);
     if (!res.ok) return;
     sfx.pin?.();
     save();
-    draw();
+    drawCards();
+    drawProof();
+    drawBar();
   }
 
-  // ── 오른쪽: 의문과 내 답 ──
+  // ── 오른쪽: 목표와 내 글 ──
+  const proof = el("div.r-proof");
+  function drawProof() {
+    const V = reportView(def, st);
+    proof.replaceChildren(el("em", `근거 ${V.cards.length} / ${MAX_CARDS}`),
+      ...(V.cards.length ? V.cards.map((c) => el("button.r-chip", { title: "뗀다", onclick: () => attach(c.id) }, c.title, el("i", "×"))) : [el("span.r-none", "붙인 것이 없다")]));
+  }
   function drawSheet() {
     const V = reportView(def, st);
+    const ta = el("textarea.r-text.r-one", { rows: "13", maxlength: String(MAX_TEXT), spellcheck: "false", autocomplete: "off", placeholder: "내 말로 적는다" });
+    ta.value = V.text;
+    ta.addEventListener("input", () => {
+      setText(def, st, ta.value);
+      save();
+      drawBar();
+    });
     right.replaceChildren(
       el("div.r-head", el("h2", R.title), el("span", `${fmtClock(st.minute)} · ${def.caseTitle}`)),
       el("p.r-intro", R.intro),
-      ...V.asks.map((a, i) => el(`section.r-ask${a.id === active ? ".on" : ""}`, { "data-id": a.id, onpointerdown: () => a.id !== active && ((active = a.id), drawCards(false), mark()) },
-        el("h3", el("i", String(i + 1)), a.ask),
-        a.sub ? el("p.r-sub", a.sub) : null,
-        (() => {
-          const ta = el("textarea.r-text", { rows: "3", maxlength: String(MAX_TEXT), spellcheck: "false", autocomplete: "off", placeholder: "내 말로 적는다" });
-          ta.value = a.text;
-          ta.addEventListener("input", () => {
-            setAnswer(def, st, a.id, ta.value);
-            save();
-            drawBar();
-          });
-          ta.addEventListener("focus", () => {
-            if (active === a.id) return;
-            active = a.id;
-            drawCards(false);
-            mark();
-          });
-          return ta;
-        })(),
-        el("div.r-proof", el("em", "근거"),
-          a.cards.length ? a.cards.map((c) => el("button.r-chip", { title: "뗀다", onclick: () => ((active = a.id), attach(c.id)) }, c.title, el("i", "×"))) : el("span.r-none", "붙인 것이 없다")))));
+      el("section.r-ask.on.r-goal",
+        el("em.r-eyebrow", `${def.wording?.now || "목표"} · ${V.goal}`),
+        el("h3", V.prompt),
+        R.sub ? el("p.r-sub", R.sub) : null,
+        ta,
+        proof));
+    drawProof();
   }
-  const mark = () => right.querySelectorAll(".r-ask").forEach((s) => s.classList.toggle("on", s.dataset.id === active));
 
   // ── 아래: 낸다 ──
   function drawBar() {
     const V = reportView(def, st), can = canSubmit(def, st);
-    const hint = !V.here ? `${R.to}은 편집국에 있다. 여기서는 낼 수 없다.` : !V.written ? "아직 적은 것이 없다." : V.total - V.written ? `적지 않은 의문이 ${V.total - V.written}개 있다. 비워 둔 채로도 낼 수 있다.` : "여섯 가지를 다 적었다.";
+    const hint = !V.here ? `${R.to}은 편집국에 있다. 여기서는 낼 수 없다.` : !V.written ? "아직 적은 것이 없다." : !V.cards.length ? "붙인 근거가 없다. 그대로도 낼 수 있다." : "다 됐다고 생각하면 낸다.";
     if (busy) return bar.replaceChildren(el("span.r-wait", `${R.to}이 읽고 있다…`));
     if (confirm) {
       return bar.replaceChildren(el("span.r-warn", "한 번만 낼 수 있다. 내고 나면 고칠 수 없다."),
         el("button.r-btn", { onclick: () => ((confirm = false), drawBar()) }, "더 본다"),
         el("button.r-btn.go", { onclick: () => submit() }, "낸다"));
     }
-    bar.replaceChildren(el("span.r-count", `${V.written} / ${V.total}`), el("span.r-hint", hint),
+    bar.replaceChildren(el("span.r-count", `${V.text.length} / ${MAX_TEXT}자`), el("span.r-hint", hint),
       el("button.r-btn", { onclick: () => close() }, "덮는다 (Esc)"),
       el(`button.r-btn.go${can.ok ? "" : ".off"}`, { disabled: can.ok ? null : "true", onclick: () => ((confirm = true), drawBar()) }, `${R.to}에게 낸다`));
   }
@@ -144,7 +143,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
       el("p.r-endsub", V.sub),
       V.accused.length ? el("p.r-accused", `가담하지 않은 사람을 지목했다: ${V.accused.join(", ")}`) : null,
-      el("p.r-endnote", "무엇이 맞았고 무엇이 모자랐는지는, 그날 있었던 일을 본 뒤에 적힌다.")));
+      el("p.r-endnote", "무엇을 밝혔고 무엇이 모자랐는지는, 그날 있었던 일을 본 뒤에 적힌다.")));
     layer.classList.add("ended");
     bar.replaceChildren(el("span.r-hint", V.by === "llm" ? "" : "AI에 연결되지 않아 규칙으로 평가했다."), el("button.r-btn.go", { onclick: () => close("reveal") }, "그날 있었던 일을 본다"));
   }
@@ -158,23 +157,27 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       el("p.r-tally2", `맞힌 것 ${V.tally.right} · 근거가 얼마쯤 받친 것 ${V.tally.fair}`),
       V.accused.length ? el("p.r-accused", `가담하지 않은 사람을 지목했다: ${V.accused.join(", ")}`) : null,
       V.summary ? el("div.r-quote", el("b", R.to), el("p", V.summary)) : el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
-      el("p.r-legend", el("span", "주장 ", STARS[2], " 맞았다"), el("span", "근거 ", STARS[2], " 받친다"), el("span", STARS[1], " 일부"), el("span", STARS[0], " 아니다")),
+      el("p.r-legend", el("span", "글 ", STARS[2], " 밝혔다"), el("span", "근거 ", STARS[2], " 받친다"), el("span", STARS[1], " 일부"), el("span", STARS[0], " 아니다")),
       V.by === "llm" ? null : el("p.r-endnote", "AI에 연결되지 않아 규칙으로 평가했다.")));
     right.replaceChildren(
       el("div.r-head", el("h2", "첨삭"), el("span", "내 추리와 그날 있었던 일")),
-      ...V.asks.map((a, i) => el(`section.r-ask.done.c${a.claim}.s${a.support}`,
-        el("h3", el("i", String(i + 1)), a.ask),
-        el("div.r-marks", el("span.r-mark", el("em", "주장"), el("b", STARS[a.claim]), a.claimText), el("span.r-mark", el("em", "근거"), el("b", STARS[a.support]), a.supportText)),
-        el("p.r-mine", a.text.trim() || "(쓰지 않았다)"),
-        el("div.r-proof", el("em", "근거"), a.cards.length ? a.cards.map((c) => el("span.r-chip.fixed", c.title)) : el("span.r-none", "붙인 것이 없다")),
+      el("section.r-ask.done.r-goal",
+        el("em.r-eyebrow", `${def.wording?.now || "목표"} · ${V.goal}`),
+        el("p.r-mine", V.text.trim() || "(쓰지 않았다)"),
+        el("div.r-proof", el("em", "근거"), V.cards.length ? V.cards.map((c) => el("span.r-chip.fixed", c.title)) : el("span.r-none", "붙인 것이 없다"))),
+      el("p.r-intro.r-reveal", "밝혔어야 할 것은 넷이었다."),
+      ...V.points.map((a, i) => el(`section.r-ask.done.c${a.claim}.s${a.support}`,
+        el("h3", el("i", String(i + 1)), a.name),
+        el("div.r-marks", el("span.r-mark", el("em", "글"), el("b", STARS[a.claim]), a.claimText), el("span.r-mark", el("em", "근거"), el("b", STARS[a.support]), a.supportText)),
         a.note ? el("p.r-note", a.note) : null,
-        el("div.r-truth", el("em", "그날 있었던 일"), el("p", a.truth)))));
+        el("div.r-truth", el("em", "그날 있었던 일"), el("p", a.truth)))),
+      V.rest ? el("section.r-ask.done.r-rest", el("div.r-truth", el("em", "묻지 않은 것"), el("p", V.rest))) : null);
     bar.replaceChildren(el("span.r-hint", "취재를 마쳤다. 현장은 그대로 돌아볼 수 있다."), el("button.r-btn.go", { onclick: () => close() }, "덮는다 (Esc)"));
   }
 
   function draw() {
     if (st.verdict) return st.flags.replay_done ? drawReview() : drawEnding();
-    drawCards(false);
+    drawCards();
     drawSheet();
     drawBar();
   }
@@ -209,8 +212,8 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
   sfx.page();
   const api = {
     el: layer, close, submit,
-    write: (askId, text) => (setAnswer(def, st, askId, text), save(), draw()),
-    attach: (askId, cardId) => ((active = askId), attach(cardId)),
+    write: (text) => (setText(def, st, text), save(), draw()),
+    attach: (cardId) => attach(cardId),
     confirm: () => ((confirm = true), drawBar()),
     busy: () => busy,
   };

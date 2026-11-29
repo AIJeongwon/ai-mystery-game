@@ -493,3 +493,4 @@
   .tv-ring { animation: none; }
   .tv-route.drawn { animation-duration: 0.01s; }
 }
+.n-goal-state { margin-top: 14px; font: 26px/34px var(--font-hand); color: var(--ink-blue, #25324d); }

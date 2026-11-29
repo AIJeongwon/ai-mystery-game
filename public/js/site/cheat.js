@@ -7,7 +7,7 @@
 //   단계는 앞 단계의 토큰을 모두 이어받는다.
 import { newSiteState, apply, useSpot, lockOpen, currentQuestion, setMemo, memoLines } from "./state.js";
 import { recOf, stillCover } from "./records.js";
-import { answerOf, setAnswer, toggleCard } from "./verdict.js";
+import { reportOf, setText, toggleCard } from "./verdict.js";
 import { boardOf, makeLink, dedState, dedSlots } from "./reason.js";
 
 // 카드 id → 그 카드가 나오는 곳 (처음 찾은 것 하나)
@@ -130,14 +130,12 @@ export function writeSampleMemo(def, st) {
   for (const [card, m] of Object.entries(S.memo || {})) for (const [key, text] of Object.entries(m)) setMemo(st, card, key, text);
   return true;
 }
-// 본보기 답: 추리 노트의 의문마다 답을 적고 근거를 붙인다 (내지는 않는다)
+// 본보기 답: 추리 노트에 글을 적고 근거를 붙인다 (내지는 않는다)
 export function writeSampleReport(def, st) {
   const S = def.report?.sample;
   if (!S || st.verdict) return false;
-  for (const [askId, a] of Object.entries(S.answers || {})) {
-    setAnswer(def, st, askId, a.text);
-    for (const card of a.cards || []) if (card in st.evidence && !answerOf(st, askId).cards.includes(card)) toggleCard(def, st, askId, card);
-  }
+  setText(def, st, S.text);
+  for (const card of S.cards || []) if (card in st.evidence && !reportOf(st).cards.includes(card)) toggleCard(def, st, card);
   return true;
 }
 
@@ -180,7 +178,7 @@ export function tokenDone(def, st, token) {
   if (kind === "item") return st.items.includes(arg);
   if (kind === "cine") return (def.cines?.[arg]?.effect?.flags || []).every((f) => st.flags[f]);
   if (kind === "memo") return Object.entries(def.report?.sample?.memo || {}).every(([card, m]) => memoLines(st, card).length >= Object.keys(m).length);
-  if (kind === "report") return Boolean(st.verdict) || Object.keys(def.report?.sample?.answers || {}).every((id) => answerOf(st, id).text.trim());
+  if (kind === "report") return Boolean(st.verdict) || Boolean(reportOf(st).text.trim());
   return false;
 }
 

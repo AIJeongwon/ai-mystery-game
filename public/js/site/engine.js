@@ -527,8 +527,8 @@ export async function createSite(root, def, opts = {}) {
     for (const d of runDeadlines(def, st)) if (d.note) hud.toast(d.note, "warn", 6000);
     // 채점하지 않는 사건: '지금 할 일'이 없다. 알아낼 것이 몇 가지인지와, 그 가운데 몇을 내 말로 적어 두었는지만 보인다.
     const RV = def.report ? reportView(def, st) : null;
-    const q = RV ? (st.verdict ? null : { id: "asks", text: def.report.hud, sub: "수첩(Tab)에 적혀 있다" }) : currentQuestion(def, st);
-    hud.setQuestion(q, RV ? [RV.written, RV.total] : questionProgress(q, st), def.wording?.now);
+    const q = RV ? (st.verdict ? null : { id: "goal", text: RV.goal }) : currentQuestion(def, st); // 목표 하나. 무엇을 밝혀야 하는지는 적지 않는다
+    hud.setQuestion(q, RV ? [0, 0] : questionProgress(q, st), def.wording?.now);
     hud.setClock(fmtClock(st.minute), spent);
     const items = st.items.map((id) => def.items[id]).filter((it) => it?.tool);
     const extra = [def.probes?.some((p) => p.carry) ? { k: "laptop", key: "N", title: "노트북" } : null, contactsOpen().length ? { k: "contacts", key: "C", title: "연락처" } : null].filter(Boolean);
