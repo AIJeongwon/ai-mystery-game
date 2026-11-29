@@ -1238,7 +1238,7 @@ export async function createSite(root, def, opts = {}) {
     try {
       const h = hourOf(st.minute) + (st.minute % 60) / 60, sunset = L.sunset ?? 17.4;
       const toDusk = h < sunset + 0.6 ? Math.round((sunset + 0.6 - h) * 60) : 0;
-      const o = await choose(root, { prompt: "시간을 보낸다", options: [
+      const o = await choose(root, { prompt: "얼마나 기다릴까", options: [
         { id: 30, label: "30분", sub: "" }, { id: 60, label: "1시간", sub: "" },
         ...(toDusk > 60 ? [{ id: toDusk, label: "해가 질 때까지", sub: fmtClock(st.minute + toDusk) }] : []),
         { id: null, label: "그만둔다", sub: "" }] });

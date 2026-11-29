@@ -5,7 +5,7 @@ export const TASK_LIMITS = {
   director: 4500, //  사건 연출
   chronicle: 3000, // 국면 전개
   npc: 700, //        인물 연기
-  judge: 3500, //     기사 판정
+  judge: 8000, //     기사 판정 · 마지막 추리의 평가 (생각까지 이 안에서 쓴다. 모자라면 답이 잘린다)
   decree: 2500, //    기정문 해석
   draft: 1500, //     초안 보조
 };

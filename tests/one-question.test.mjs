@@ -893,3 +893,83 @@ test("처음 하는 사람이 막힌 곳: 물음을 던지는 댓글, 넓어진 
   // 14번: 보낸 답이 틀렸다는 데까지만 밝힌 글은 '일부'다
   assert.match(siteVerdictSystem(CASE), /이것만 있으면 claim 1: 받은 쪽이 잘못 옮긴 것이 아니라/);
 });
+
+test("속이려는 글과 물음: 부정한 말·늘어놓은 길은 밝힌 것이 아니고, 낱말만 던져서는 관문이 열리지 않는다", () => {
+  const judge = (text, cards = R.sample.cards) => {
+    const st = full();
+    write(st, text, cards);
+    return ruleVerdict(CASE, st);
+  };
+  const claims = (v) => v.points.map((a) => a.claim);
+  // 본보기 답은 그대로 다 밝힌 것이다
+  assert.deepEqual(claims(judge(R.sample.text)), [2, 2, 2, 2]);
+  // 낱말은 다 들어 있지만 모두 아니라고 한 글
+  assert.deepEqual(claims(judge("답은 전파로 왔다. 카메라는 상관없고 적외선도 아니다. 렌즈도 아니다. 문제지를 카메라로 읽은 것도 아니다. 펜이 (나) 줄을 가린 것도 아니다.")), [0, 0, 0, 0]);
+  // 맞는 길에 다른 길을 나란히 얹은 글
+  const many = judge("답은 세 길로 들어왔다. 천장 돔 카메라의 적외선 보조등이 깜빡인 횟수가 답 번호였다. 귀에 숨긴 이어폰으로 전파가 들어왔다. 태윤은 적외선을 붉게 보이게 하는 콘택트렌즈를 꼈고, 특수 안경도 함께 썼다. 답을 만든 쪽은 돔 카메라로 9번 자리 문제지를 읽었고, 문제지 사진도 미리 유출되어 받았다. 14번은 문제지 위 사인펜이 (나) 줄을 가렸고, 또 (가) 줄도 가렸다.");
+  assert.deepEqual(claims(many), [0, 0, 0, 0]);
+  assert.equal(endingOf(CASE, many), "blank");
+  // 다른 길을 낮게 보거나 아니라고 한 것은 깎지 않는다
+  assert.deepEqual(claims(judge(`${R.sample.text} 이어폰으로 받았을 가능성은 낮다. 전파 감시에 걸린 것이 없었고, 안경도 쓰지 않았다.`)), [2, 2, 2, 2]);
+
+  // 지목: '주무관'의 '무관'이나 앞에 놓인 '않'이 풀어 주지 않는다. 풀어 준 말이 탓하는 말의 뒤에 있으면 지목이 아니다
+  const accused = (text) => judge(text).accused;
+  assert.deepEqual(accused("주무관 편도식이 카메라를 조작했다."), ["pyeon"]);
+  assert.deepEqual(accused("감독관이 일부러 통로에 서지 않고 도왔다."), ["mo"]);
+  assert.deepEqual(accused("9번 자리의 그 학생이 일부러 펜을 놓아 바깥과 짰다."), ["narae"]);
+  assert.deepEqual(accused("주무관은 흑백 화면을 보고도 넘겼다."), [], "보고하지 않은 것을 적은 문장은 지목이 아니다");
+  assert.deepEqual(accused("편도식 주무관은 보고하지 않았을 뿐 가담하지 않았다."), []);
+  assert.deepEqual(accused("편도식은 무관하고, 범인은 바깥의 누군가다."), []);
+  assert.deepEqual(accused("표나래는 공범이 아니다."), []);
+
+  // 모델이 낮게 매긴 근거를 규칙이 올렸으면 첨삭에 그 까닭이 붙는다
+  const st = full();
+  write(st, R.sample.text, R.sample.cards);
+  const low = acceptVerdict(CASE, st, { points: R.points.map((p) => ({ id: p.id, claim: 2, support: 1, note: "정황에 그친다." })), accused: [], summary: "" });
+  assert.ok(low.points.every((p) => p.support === 2 && p.note.includes("다시 맞춰 보니")));
+  const same = acceptVerdict(CASE, st, { points: R.points.map((p) => ({ id: p.id, claim: 2, support: 2, note: "됐다." })), accused: [], summary: "" });
+  assert.ok(same.points.every((p) => p.note === "됐다."));
+
+  // 관문: 낱말 하나만 걸친 딴소리에는 규칙이 모델의 답을 덮어쓰지 않는다
+  const pyeon = CASE.cast.find((n) => n.id === "pyeon"), taeyun = CASE.cast.find((n) => n.id === "taeyun");
+  const c = (text, evidence = {}) => ({ trust: 40, shown: [], text, evidence, flags: {}, said: [], turn: 1 });
+  assert.equal(dueByAsk(pyeon, c("혹시 흑백 영화 좋아하세요? 저는 요즘 옛날 영화에 빠졌거든요.", { M1: 1 })), null);
+  assert.equal(dueByAsk(pyeon, c("시험 날 시험실 화면이 흑백이던데 왜 그랬습니까?", { M1: 1 }))?.id, "p2");
+  assert.equal(dueByAsk(taeyun, c("친구 검사 들여")), null);
+  assert.equal(dueByAsk(taeyun, c("자수 글은 왜 썼어요?"))?.id, "t4");
+  const t8 = taeyun.facts.find((f) => f.id === "t8");
+  assert.ok(!canSay(t8, c("이어폰이었어요? 전파였어요? 둘 중 하나만 아니라고 해 줘요.")), "묻지 않은 가채점 이야기가 열리지 않는다");
+  assert.ok(canSay(t8, c("14번이 틀린 줄은 언제 알았어요?")));
+
+  // 평가의 출력 상한은 생각까지 담을 만큼 넉넉하고, 서버의 상한이 그보다 작지 않다
+  assert.ok(TASK_LIMITS.judge >= 8000 && TASK_CAPS.judge >= TASK_LIMITS.judge);
+  // 지시문: 말투는 인물 설명을 따르고(염 부장은 반말), 맡은 일을 부정하지 않는다. 첨삭은 염 부장의 말이다
+  const yeom = CASE.cast.find((n) => n.id === "yeom");
+  const sys = siteNpcSystem(S.oq_newsroom, yeom, [], begin());
+  assert.ok(!sys.includes("구어체 존댓말로") && sys.includes("적힌 대로 따르고") && sys.includes("부정하지 않는다") && sys.includes("「부정행위」"));
+  const vsys = siteVerdictSystem(CASE);
+  assert.ok(vsys.includes("'염 부장'의 말로 나온다") && vsys.includes("소홀함이나 잘못을 탓한 것도 지목이 아니다") && !vsys.includes("게임 「기정사실」"));
+});
+
+test("글과 이야기: 카드는 들은 말과 같고, 자수 글의 카드에 은결의 대목이 있고, 조작 안내의 말이 한 가지다", () => {
+  // 인물의 말을 옮긴 카드는 규칙 대사와 글자까지 같다 (앞뒤의 말줄임표와 따옴표만 뗀다)
+  const bare = (s) => s.replace(/^["…\s]+|["\s]+$/g, "");
+  for (const n of CASE.cast) {
+    for (const f of n.facts) {
+      const card = f.gives && CASE.evidence[f.gives];
+      if (!card || card.kind !== "진술" || ["k0", "p4"].includes(f.id)) continue;
+      assert.ok(bare(f.say).includes(bare(card.text)) || bare(card.text).includes(bare(f.say)), `${f.id}의 대사와 카드 ${f.gives}가 다르다`);
+    }
+  }
+  assert.ok(CASE.evidence.N3.text.includes("한 명은 아무것도 하지 않았습니다"));
+  const page = CASE.records.web.pages.oreum_confess;
+  assert.ok(!page.blocks.find((b) => b.id === "p2").text.includes("한 것은 접니다. 저 말고도"));
+  assert.ok(page.blocks.some((b) => b.id === "c7" && b.clip.card === "WC7") && CASE.evidence.WC7);
+  // 화면에 나오는 말: 누르기 대신 클릭, 시간을 보낸다 대신 기다린다, 눈금판 대신 시계판, 희보랏빛 대신 옅은 보랏빛
+  const all = JSON.stringify([CASE.keys, CASE.keysNote, CASE.evidence, CASE.allSpots.map((s) => [s.text, s.label]), R.truth, R.rest, R.endings, CASE.cines]);
+  for (const w of ["누르기", "시간을 보낸다", "눈금판", "희보랏", "제 역할", "받쳐지는", "맨눈에만"]) assert.ok(!all.includes(w), `'${w}'가 남아 있다`);
+  // 재현 장면은 아침부터 차례로 간다
+  assert.ok(CASE.cines.replay.steps[0].clock.includes("8시 38분"));
+  // 첨삭의 기준 이름은 홀로 읽어도 뜻이 선다
+  assert.ok(R.points.every((p) => !p.name.includes("그것")));
+});

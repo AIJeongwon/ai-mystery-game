@@ -61,9 +61,9 @@ def laptop():
     d.text((104, 17), "수능 › 자유", font=f(18), fill=(206, 226, 216))
     d.rectangle((60, 82, 900, 560), fill=(255, 255, 255), outline=(220, 222, 226))
     d.text((88, 104), "하나 빼고 다 받았습니다", font=f(34, True), fill=INK)
-    d.text((88, 156), "하나틀림  ·  11월 15일 23:40  ·  조회 48,112", font=f(17), fill=GREY)
+    d.text((88, 156), "하나틀림  ·  11월 15일 23:40  ·  조회 88,214", font=f(17), fill=GREY)
     d.line((88, 190, 872, 190), fill=(226, 228, 232), width=2)
-    y = wrap(d, (88, 212), "수학 스무 문제 가운데 열아홉 개를 받았습니다. 저만 그런 게 아닙니다.\n일곱 명 잡았다는 기사 봤습니다. 그 일곱은 아무것도 안 했습니다.", f(22), INK, 780, 12)
+    y = wrap(d, (88, 212), "수학 스무 문제의 답을 시험 중에 받았습니다. 그 가운데 하나가 틀린 답이었습니다.\n잡힌 일곱 명 가운데 한 명은 아무것도 하지 않았습니다.", f(22), INK, 780, 12)
     lines(d, 88, 872, y + 14, 5, 22, (190, 192, 198))
     d.rectangle((88, 470, 872, 472), fill=(226, 228, 232))
     d.text((88, 488), "댓글 1,204", font=f(18, True), fill=(42, 92, 74))
@@ -92,7 +92,7 @@ def tv():
 def plan():
     """지면 계획표 (화이트보드): 사회면 머리기사 자리가 비어 있다. 「14번?」"""
     im, d = new(1200, 600, (250, 250, 248))
-    d.text((40, 24), "내일 치 지면 계획", font=f(40, True), fill=(30, 40, 90))
+    d.text((40, 24), "내일 자 지면 계획", font=f(40, True), fill=(30, 40, 90))
     d.text((1160, 34), "화요일 자", font=f(26), fill=GREY, anchor="ra")
     cols = [("1면", "예산안 처리 시한"), ("정치", "국회 상임위"), ("사회", ""), ("경제", "환율 1,400원대"), ("문화", "겨울 공연")]
     for i, (name, lead) in enumerate(cols):
@@ -132,12 +132,32 @@ def seven():
     """보도자료의 일곱 겹 (증거판에 꽂아 둔 쪽지)."""
     im, d = new(420, 560, (250, 248, 240))
     d.text((24, 20), "국가시험원 보도자료", font=f(20), fill=GREY)
-    d.text((24, 52), "일곱 겹의 방지", font=f(34, True), fill=INK)
-    for i, t in enumerate(("시험실 전수 조사와 봉인", "금속 탐지", "전파 감시", "안경·소지품 검사", "귀 확인", "좌석 배치·문제지 유형", "시험실 CCTV (시범)")):
+    d.text((24, 52), "일곱 겹의 방지 대책", font=f(34, True), fill=INK)
+    # 카드 N2(보도자료)와 같은 일곱 가지. 어느 줄에도 표시를 하지 않는다: 무엇이 실마리인지는 게임이 짚어 주지 않는다.
+    for i, t in enumerate(("시험실 전수 조사와 봉인", "금속 탐지", "전파 감시", "안경·소지품 검사", "필기구·문답지 수량 관리", "시험실 CCTV 감시 (시범)", "출입 기록과 봉인 시각")):
         d.text((28, 116 + i * 58), "①②③④⑤⑥⑦"[i], font=f(34), fill=NAVY)
-        d.text((80, 122 + i * 58), t, font=f(26), fill=INK)
-    d.ellipse((14, 456, 406, 520), outline=RED, width=4)
+        d.text((80, 122 + i * 58), t, font=f(24), fill=INK)
     return save(im, "seven")
+
+
+def calendar():
+    """편집국 벽의 달력: 이 사건의 날짜와 요일 (12일 목요일 수능, 15일 일요일 자수 글, 16일 월요일 오늘)."""
+    im, d = new(480, 420, (250, 249, 245))
+    d.rectangle((0, 0, 480, 70), fill=(176, 40, 34))
+    d.text((24, 12), "11", font=f(44, True), fill=(255, 255, 255))
+    d.text((90, 30), "NOVEMBER", font=f(20), fill=(255, 230, 226))
+    for i, w in enumerate("일월화수목금토"):
+        d.text((40 + i * 66, 96), w, font=f(20, True), fill=RED if i == 0 else (NAVY if i == 6 else INK), anchor="mm")
+    day, col, row = 1, 0, 0                              # 1일이 일요일
+    while day <= 30:
+        x, y = 40 + col * 66, 140 + row * 54
+        d.text((x, y), str(day), font=f(22), fill=RED if col == 0 else INK, anchor="mm")
+        if day == 12:
+            d.text((x - 20, y + 16), "수능", font=hand(18), fill=GREY)
+        day, col = day + 1, col + 1
+        if col == 7:
+            col, row = 0, row + 1
+    return save(im, "calendar")
 
 
 def printout():
@@ -184,7 +204,7 @@ def cctv_grid():
     d.text((16, 8), "녹화 목록 · 목요일 · 시험실 01~16", font=f(20, True), fill=(210, 214, 222))
     for i in range(16):
         c, r = i % 4, i // 4
-        cctv_tile(d, 16 + c * 250, 44 + r * 130, 242, 124, "%02d시험실" % (i + 1), mono=(i + 1) in (5, 12, 14), hot=(i + 1) == 12)
+        cctv_tile(d, 16 + c * 250, 44 + r * 130, 242, 124, "%02d시험실" % (i + 1), mono=(i + 1) in (5, 12, 14))
     return save(im, "cctv_grid")
 
 
@@ -224,8 +244,7 @@ def notice():
     d.rectangle((0, 0, 800, 120), fill=NAVY)
     d.text((400, 60), "시험실 CCTV 감시 시범 운영 안내", font=f(42, True), fill=(255, 255, 255), anchor="mm")
     y = wrap(d, (56, 170), "올해 대학수학능력시험부터 서울 북부 시범 지구의 시험실에 돔 카메라를 달아 운영합니다.", f(30), INK, 690, 14)
-    d.rectangle((40, y + 20, 760, y + 300), outline=RED, width=5)
-    wrap(d, (64, y + 44), "돔 카메라는 시험 전날 설치·점검을 마쳤으며, 시험 전후 전수 조사 대상에서 제외합니다(기설치 감시 장비).", f(32, True), INK, 672, 16)
+    wrap(d, (56, y + 44), "돔 카메라는 시험 전날 설치·점검을 마쳤으며, 시험 전후 전수 조사 대상에서 제외합니다(기설치 감시 장비).", f(30), INK, 690, 14)
     lines(d, 56, 744, y + 350, 8, 40, (170, 172, 180), 0.3, 8)
     d.text((744, 1030), "국가시험원", font=f(36, True), fill=INK, anchor="ra")
     d.ellipse((560, 960, 680, 1080), outline=RED, width=5)
@@ -244,7 +263,7 @@ def seatchart():
     names = ["강서윤", "남도현", "류지안", "마은호", "박새론", "변하율", "서다온", "안지후", "표나래", "엄시우", "오채린", "원준서",
              "유하람", "임소율", "장이든", "전가온", "문태윤", "조예린", "차민건", "채윤슬", "최라온", "탁서우", "한결", "홍아진"]
     im, d = new(900, 640, (252, 252, 248))
-    d.text((450, 34), "12시험실 좌석 배치도", font=f(34, True), fill=INK, anchor="mm")
+    d.text((450, 34), "12시험실 좌석표", font=f(34, True), fill=INK, anchor="mm")
     d.text((450, 76), "칠  판", font=f(22), fill=GREY, anchor="mm")
     d.line((250, 92, 650, 92), fill=GREY, width=3)
     d.text((40, 76), "복도 →", font=f(18), fill=GREY)
@@ -252,10 +271,9 @@ def seatchart():
     for n in range(1, 25):
         col, row = (n - 1) // 6, (n - 1) % 6
         x, y = 40 + col * 210, 110 + row * 86
-        key = n in (9, 17)
-        d.rectangle((x, y, x + 190, y + 72), outline=RED if key else (60, 64, 76), width=4 if key else 2)
-        d.text((x + 12, y + 8), str(n), font=f(22, True), fill=RED if key else NAVY)
-        d.text((x + 104, y + 40), names[n - 1], font=f(26, key), fill=INK, anchor="mm")
+        d.rectangle((x, y, x + 190, y + 72), outline=(60, 64, 76), width=2)   # 어느 자리에도 표시를 하지 않는다
+        d.text((x + 12, y + 8), str(n), font=f(22, True), fill=NAVY)
+        d.text((x + 104, y + 40), names[n - 1], font=f(26), fill=INK, anchor="mm")
     return save(im, "seatchart")
 
 
@@ -336,13 +354,12 @@ def score():
 
 def checkup():
     im, d = new(600, 800)
-    d.text((300, 56), "병역 판정 검사 결과 통보서", font=f(34, True), fill=INK, anchor="mm")
+    d.text((300, 56), "병역판정검사 결과 통보서", font=f(34, True), fill=INK, anchor="mm")
     d.line((40, 96, 560, 96), fill=INK, width=4)
     rows = (("성명", "문태윤"), ("신장 / 체중", "174 cm / 66 kg"), ("시력", "좌 1.5   우 1.5"), ("교정", "없음"), ("청력", "정상"))
     for i, (k, v) in enumerate(rows):
         y = 130 + i * 78
-        hot = k in ("시력", "교정")
-        d.rectangle((40, y, 560, y + 66), outline=RED if hot else (140, 142, 150), width=4 if hot else 2)
+        d.rectangle((40, y, 560, y + 66), outline=(140, 142, 150), width=2)   # 어느 칸에도 표시를 하지 않는다
         d.text((60, y + 16), k, font=f(26), fill=GREY)
         d.text((260, y + 12), v, font=f(30, True), fill=INK)
     lines(d, 40, 560, 560, 5, 30, (170, 172, 180), 0.3, 7)
@@ -372,7 +389,7 @@ def labboard():
     """화이트보드: 눈, 렌즈, 물결 두 가닥."""
     im, d = new(1200, 800, (250, 250, 248))
     blue, red = (30, 60, 150), (200, 50, 40)
-    d.text((40, 30), "NIR → VIS 상향 변환", font=hand(54), fill=blue)
+    d.text((40, 30), "근적외선 → 보이는 빛", font=hand(54), fill=blue)
     # 긴 물결 (보이지 않는다)
     pts = [(80 + i * 4, 300 + math.sin(i / 16) * 46) for i in range(100)]
     d.line(pts, fill=red, width=6)
@@ -390,7 +407,6 @@ def labboard():
     d.ellipse((1030, 270, 1090, 330), fill=INK)
     d.text((80, 560), "전원 없음.  금속 없음.", font=hand(50), fill=INK)
     d.line((80, 630, 620, 624), fill=red, width=5)
-    d.text((80, 680), "→ 탐지기에 안 걸린다 (!)", font=hand(40), fill=GREY)
     return save(im, "labboard")
 
 
@@ -445,7 +461,7 @@ def onsae():
 
 
 if __name__ == "__main__":
-    made = [laptop(), tv(), plan(), news(), seven(), printout(), cctv_grid(), cctv_room(), cctv_list(), memo(), notice(), keynote(), seatchart(), blackboard(), sheet(), omr(),
+    made = [laptop(), tv(), plan(), news(), seven(), calendar(), printout(), cctv_grid(), cctv_room(), cctv_list(), memo(), notice(), keynote(), seatchart(), blackboard(), sheet(), omr(),
             score(), checkup(), lenslabel(), envelope(), labboard(), loss(), tray(), lumion(), onsae(),
             plate("sign12", "12시험실", 600, 210, (250, 250, 246), INK, 96, border=NAVY),
             plate("examsign", "시험 중", 600, 300, (252, 252, 250), RED, 130, sub="관계자 외 출입 금지"),

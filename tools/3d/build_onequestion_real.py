@@ -315,7 +315,7 @@ def build_newsroom():
     dp = board(R, "plan_board", pc, 2.4, 1.2, "-y", "white")
     paper(R, "plan_sheet", "oq_plan.png", off(pc, "-y", dp), 2.36, 1.18, "-y", rough=0.35)
     slab(R, "plan_tray", off(pc, "-y", 0, 0, -0.64), 1.2, 0.02, "-y", 0, 0.07, "alu")
-    paper(R, "calendar", "pl_calendar.png", (-4.5, y1 - 0.0795, 1.6), 0.56, 0.49, "-y")
+    paper(R, "calendar", "oq_calendar.png", (-4.5, y1 - 0.0795, 1.6), 0.56, 0.49, "-y")
     paper(R, "onsae_sign", "oq_onsae.png", (4.25, y1 - 0.0795, 2.05), 1.5, 0.433, "-y")
     # 동쪽 벽의 텔레비전
     tc = (x1 - 0.075, -1.6, 1.82)

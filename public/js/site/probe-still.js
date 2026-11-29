@@ -321,7 +321,7 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
   const pen = el("div.g-pen", el("i.g-pen-cap"), el("span", "컴퓨터용 사인펜"), el("i.g-pen-tip"));
   const tray = el("div.g-tray", { onclick: () => placed != null && !view().done && place(null) }, el("small", M ? "컴퓨터용 사인펜 — 끌어다 놓을 수 있다. 줄을 눌러도 된다." : "컴퓨터용 사인펜 — 끌어다 줄 위에 놓는다. 줄을 눌러도 된다."));
   const paper = el("div.g-paper");
-  const head = el("div.g-head", el("i", S.sheet.card), el("span", card?.text || "받아 둔 문제지의 사진"));
+  const head = el("div.g-head", el("i", "사진"), el("span", card?.text || "받아 둔 문제지의 사진"));
   const sheet = el("div.g-sheet");
   const noteEl = el("div.g-note");
   const actEl = el("div.g-act");

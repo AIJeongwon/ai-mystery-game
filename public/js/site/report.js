@@ -43,7 +43,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     memoBtn.hidden = !memoCount;
     memoBtn.textContent = `내 메모가 적힌 것 ${memoCount}`;
     memoBtn.classList.toggle("on", memoOnly);
-    if (!ids.length) out.push(el("p.r-nohit", "찾는 것이 없다."));
+    if (!ids.length) out.push(el("p.r-nohit", "맞는 카드가 없다."));
     for (const g of GROUPS) {
       const list = ids.filter((id) => g.kinds.includes(def.evidence[id].kind));
       if (!list.length) continue;
@@ -133,7 +133,8 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     setTimeout(() => t.remove(), 2600);
   }
 
-  // 낸다: LLM이 숨은 진상과 견주어 평가한다. 연결이 없거나 답이 형식에 맞지 않으면 규칙 평가.
+  // 낸다: LLM이 숨은 진상과 견주어 평가한다. 규칙 평가는 LLM이 아예 없을 때만 쓴다.
+  // 평가자가 있는데 답이 잘리거나 어긋났으면 낸 것으로 치지 않는다: 글을 어떻게 쓰느냐로 느슨한 채점기를 고를 수 있으면 안 된다.
   async function submit() {
     if (busy || !canSubmit(def, st).ok) return;
     busy = true;
@@ -142,8 +143,20 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     drawBar();
     let graded = null;
     if (llm.online) {
-      const r = await ask(siteVerdictRequest(def, reportView(def, st)));
+      const req = siteVerdictRequest(def, reportView(def, st));
+      let r = await ask({ ...req, retries: 0 });
       if (r.ok) graded = acceptVerdict(def, st, r.data);
+      if (!graded && llm.online) { // 한 번 더: 생각을 끄고 묻는다 (답이 잘리지 않는다)
+        r = await ask({ ...req, thinking: false });
+        if (r.ok) graded = acceptVerdict(def, st, r.data);
+      }
+      if (!graded && llm.online) {
+        busy = false;
+        layer.classList.remove("sending");
+        draw();
+        flash("평가가 닿지 않았다. 낸 것으로 치지 않는다. 잠시 뒤에 다시 낼 수 있다.");
+        return;
+      }
     } else await new Promise((r) => setTimeout(r, 900));
     submitVerdict(def, st, graded, "llm");
     save();
@@ -172,7 +185,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     left.replaceChildren(el("div.r-result",
       el("em", def.caseTitle),
       el("h2", V.title),
-      el("p.r-tally", el("b", `${V.tally.proven}`), ` / ${V.tally.total}`, el("small", "증거로 밝혀낸 것")),
+      el("p.r-tally", el("b", `${V.tally.proven}`), ` / ${V.tally.total}`, el("small", "근거로 밝혀낸 것")),
       el("p.r-tally2", `맞힌 것 ${V.tally.right} · 근거가 일부라도 받친 것 ${V.tally.fair}`),
       V.accused.length ? el("p.r-accused", `가담하지 않은 사람을 지목했다: ${V.accused.join(", ")}`) : null,
       V.summary ? el("div.r-quote", el("b", R.to), el("p", V.summary)) : el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),

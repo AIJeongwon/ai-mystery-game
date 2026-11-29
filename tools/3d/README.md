@@ -28,7 +28,7 @@
 | `build_onequestion_blockout.py` | 다섯 공간의 블록아웃. 컬렉션 `newsroom` `admin` `floor3` `taeyun` `lab`. `-- export`로 `oq_<장소>_blockout.glb`를 모두 내보낸다 |
 | `inspect_tripo.py` | Tripo에서 받은 glb의 치수·면 수·재질·뼈대를 적고 앞과 비스듬한 쪽에서 한 장씩 찍는다. 다듬기 전에 본다 |
 | `clean_tripo.py` | Tripo 소품을 게임에 놓을 수 있게 다듬는다: 겹친 꼭짓점 붙이기, 앞을 −Y로, 한 파일에 든 여러 물건 떼어 내기, 실제 치수, 바닥에 붙이기, 텍스처 줄이기, 이름 고치기. 결과는 `tools/_raw/3d/clean/` |
-| `make_onequestion_textures.py` | 다섯 공간의 글자 그림(칠판, 좌석표, 메모, 안내문, 접수증, 문제지 따위). Blender 밖에서 Pillow로 돌린다 |
+| `make_onequestion_textures.py` | 다섯 공간의 글자 그림(칠판, 좌석표, 메모, 안내문, 접수증, 문제지, 달력 따위). Blender 밖에서 Pillow로 돌린다. 글은 `one-question.js`의 카드와 같아야 하고, 실마리가 되는 줄이나 칸에 표시(붉은 테두리, 동그라미)를 하지 않는다 |
 | `pose_char.py` | 뼈대가 든 인물 glb에 자세(앉기, 답 적기, 서기)를 잡아 움직이지 않는 메시로 굽는다. 재현 장면의 수험생과 감독관에 쓴다 |
 | `build_onequestion_chars.py` | 말을 거는 인물(염 부장, 편도식, 태윤, 하지온)을 메시와 뼈대, 동작만 남겨 `public/assets/3d/chars/`로 다시 싼다. 모현주는 이미 있는 `bae.glb`를 쓴다 |
 | `build_onequestion_real.py` | 다섯 공간의 사실화, 조명 굽기, 내보내기를 장소 하나씩 한 번에 한다 |

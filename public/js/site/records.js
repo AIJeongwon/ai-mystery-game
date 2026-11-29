@@ -265,7 +265,7 @@ export function ledgerNoteText(def, st, id) {
     groups.set(k, (groups.get(k) || 0) + 1);
   }
   const parts = [...groups].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}줄`);
-  return `내가 짚은 줄 ${rows.length}개: ${parts.slice(0, 8).join(", ")}${parts.length > 8 ? ` 외 ${parts.length - 8}가지` : ""}`;
+  return `내가 짚은 것 ${rows.length}줄: ${parts.slice(0, 8).join(", ")}${parts.length > 8 ? ` 외 ${parts.length - 8}가지` : ""}`;
 }
 export function ledgerSubmit(def, st, id) {
   const L = def.records.ledgers[id], me = ledgerOf(st, id);

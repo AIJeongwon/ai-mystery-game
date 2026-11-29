@@ -3,7 +3,7 @@
 // 무엇을 밝혀야 하는지(def.report.points)는 낼 때까지 화면에 나오지 않는다. 낸 글을 그 숨은 기준마다 두 가지로 본다:
 //   글이 그것을 맞게 밝혔는가(claim 0~2), 붙인 근거가 그것을 받치는가(support 0~2).
 //   찍어서 맞힌 것(claim 2, support 0)과 증거로 밝힌 것(claim 2, support 2)이 갈린다.
-// 평가자는 LLM이다(llm/tasks/site-verdict.js). LLM이 없거나 답이 형식에 맞지 않으면 여기의 규칙 평가(ruleVerdict)가 대신한다.
+// 평가자는 LLM이다(llm/tasks/site-verdict.js). LLM이 아예 없을 때만 여기의 규칙 평가(ruleVerdict)가 대신한다 (site/report.js의 submit).
 // 결말은 언제나 여기의 규칙(endingOf)이 평가 점수로 정한다. 숨은 진상(def.report.truth)은 낸 뒤에만 화면에 나온다.
 // def.report: { goal, prompt, points:[{ id, name }], truth:{ id: 글 }, rest, rubric:{ id:{ claim, support } }, innocents, blame, clear, endings, where }
 import { viewCard, memoLines } from "./state.js";
@@ -93,22 +93,45 @@ function rulePoint(def, st, point) {
   const R = def.report.rubric[point.id], text = reportOf(st).text.trim();
   let claim = 0;
   if (text.length >= MIN_TEXT) {
-    const hit = R.claim.filter((g) => has(text, g)).length;
+    const hit = R.claim.filter((g) => g.some((w) => affirmed(text, w))).length;
     const n = R.claim.length;
     claim = hit === n ? 2 : n >= 3 && hit >= n - 1 ? 1 : 0; // 묶음이 둘뿐인 기준은 낱말 하나로 '일부'를 주지 않는다
+    if (claim && rivalled(text, R.rival)) claim = 0; // 하나로 정하지 않고 다른 길도 함께 내세웠다
   }
   const support = claim ? ruleSupport(def, st, point.id) : 0; // 밝히지 못한 것은 받칠 수 없다
-  const note = !claim ? "글에 없다." : claim === 1 ? "핵심 하나가 빠졌다." : support === 2 ? "밝혔다. 근거도 받친다." : support === 1 ? "밝혔다. 다만 근거가 일부만 받친다." : "밝혔다. 그런데 받칠 근거가 붙어 있지 않다.";
+  const note = !claim ? "이건 안 썼다." : claim === 1 ? "반만 썼다. 빠진 게 있어." : support === 2 ? "됐다. 붙인 것도 받친다." : support === 1 ? "쓰긴 썼다. 붙인 게 반만 받쳐." : "썼는데 받칠 게 안 붙었다.";
   return { id: point.id, claim, support, note };
 }
+// 글에 낱말이 있어도 부정했으면 쓴 것이 아니다: "카메라는 상관없고", "펜이 (나) 줄을 가린 것도 아니다".
+const DENY_NEAR = /^[^.!?\n,]{0,8}?(아니|아닌|상관없|관계없|무관하)/, DENY_END = /(아니다|아니었다|아닙니다|아니야|아님|상관없다|무관하다)\s*$/;
+const clauseAt = (text, i) => text.slice(i).split(/[.!?\n,]/)[0];
+function affirmed(text, w) {
+  for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) {
+    if (!DENY_NEAR.test(text.slice(i + w.length)) && !DENY_END.test(clauseAt(text, i))) return true;
+  }
+  return false;
+}
+// 다른 길을 함께 내세웠는가 (def.report.rubric[id].rival). 낮게 보았거나 아니라고 한 문장은 내세운 것이 아니다.
+const DOWNPLAY = /아니|않|없|낮|무관|배제|제외|못/;
+const rivalled = (text, words) => Boolean(words?.length) && sentencesOf(text).some((s) => has(s, words) && !DOWNPLAY.test(s));
+
 // 가담하지 않은 사람을 범인이나 공범으로 적었는가 (문장 단위로 본다)
 // 이름 뒤에 탓하는 말이 와야 한다. "표나래의 문제지", "하지온 연구실의 시제품"처럼 그 사람의 것을 말한 대목은 지목이 아니다.
+// 풀어 주는 말은 탓하는 말의 뒤에서 찾는다("가담하지 않았다"). 이름과 탓하는 말 사이에서는 분명히 풀어 준 말만 친다("무관하고", "몰랐고"):
+// "통로에 서지 않고 도왔다"의 '않'은 풀어 주는 말이 아니다. '주무관'의 '무관'도 아니다.
 const owns = (rest) => /^[^,]{0,6}의(\s|$)/.test(rest);
-function namedAsCulprit(s, keys, blame) {
+const plain = (s) => s.replaceAll("주무관", "주무○");
+function namedAsCulprit(s, keys, R) {
+  const blame = R.blame || [], clear = R.clear || [], firm = R.clearBefore || clear;
   for (const k of keys) {
     for (let i = s.indexOf(k); i >= 0; i = s.indexOf(k, i + 1)) {
       const rest = s.slice(i + k.length);
-      if (!owns(rest) && has(rest, blame)) return true;
+      if (owns(rest)) continue;
+      for (const b of blame) {
+        for (let j = rest.indexOf(b); j >= 0; j = rest.indexOf(b, j + 1)) {
+          if (!has(plain(rest.slice(j + b.length)), clear) && !has(plain(rest.slice(0, j)), firm)) return true;
+        }
+      }
     }
   }
   return false;
@@ -117,7 +140,7 @@ export function ruleAccused(def, st) {
   const R = def.report, out = [];
   for (const s of sentencesOf(reportOf(st).text)) {
     for (const p of R.innocents || []) {
-      if (!out.includes(p.id) && namedAsCulprit(s, p.keys, R.blame || []) && !has(s, R.clear || [])) out.push(p.id);
+      if (!out.includes(p.id) && namedAsCulprit(s, p.keys, R)) out.push(p.id);
     }
   }
   return out;
@@ -139,7 +162,10 @@ export function acceptVerdict(def, st, data) {
     const g = data.points.find((x) => x && x.id === p.id);
     if (!g || ![0, 1, 2].includes(g.claim) || ![0, 1, 2].includes(g.support)) return null;
     const claim = blank ? 0 : g.claim;
-    points.push({ id: p.id, claim, support: !claim || bare ? 0 : Math.max(g.support, ruleSupport(def, st, p.id)), note: String(g.note || "").slice(0, 400) });
+    const floor = !claim || bare ? 0 : ruleSupport(def, st, p.id);
+    // 바닥이 점수를 올렸으면 그 까닭을 덧붙인다 (말은 "모자라다"인데 별은 꽉 차 보이지 않게)
+    const lifted = floor > g.support ? (floor === 2 ? " …다시 맞춰 보니 붙인 카드로 받쳐진다." : " …다시 맞춰 보니 붙인 카드가 얼마쯤은 받친다.") : "";
+    points.push({ id: p.id, claim, support: !claim || bare ? 0 : Math.max(g.support, floor), note: String(g.note || "").slice(0, 400) + lifted });
   }
   return { points, accused: [...new Set(data.accused.map(String).filter((id) => known.has(id)))], summary: String(data.summary || "").slice(0, 600) };
 }
@@ -189,7 +215,7 @@ export function submitVerdict(def, st, graded = null, by = "rule") {
 }
 
 // 낸 뒤의 첨삭: 내 글과 붙인 근거, 그리고 밝혔어야 할 것마다 평가와 진상
-const CLAIM = ["글에 없다", "일부만 밝혔다", "밝혔다"], SUPPORT = ["근거 없음", "근거가 모자라다", "근거가 받친다"];
+const CLAIM = ["글에 없다", "일부만 밝혔다", "밝혔다"], SUPPORT = ["근거가 없다", "근거가 모자라다", "근거가 받친다"];
 export function reviewView(def, st) {
   if (!st.verdict) return null;
   const E = def.report.endings[st.verdict.ending];
