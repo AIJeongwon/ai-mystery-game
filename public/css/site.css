@@ -13,7 +13,7 @@ html, body { height: 100%; margin: 0; background: #000; color: var(--text); font
 button, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h3, p, ul { margin: 0; padding: 0; }
-kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; background: rgba(28, 25, 21, 0.86); color: var(--paper); border: 1px solid rgba(239, 231, 214, 0.25); }
+kbd { font: 600 12.5px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; background: rgba(28, 25, 21, 0.86); color: var(--paper); border: 1px solid rgba(239, 231, 214, 0.25); }
 .dim { color: var(--text-3); }
 .off { display: none !important; }
 
@@ -25,8 +25,8 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 .s-top { position: absolute; left: 0; top: 0; padding: 18px 90px 34px 22px; max-width: min(620px, 70vw); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); background: radial-gradient(ellipse 100% 100% at 0 0, rgba(6, 8, 12, 0.78), rgba(6, 8, 12, 0.5) 45%, transparent 72%); }
 .s-where { display: flex; align-items: baseline; gap: 12px; }
-.s-place { font-size: 12px; letter-spacing: 0.12em; color: var(--text-2); }
-.s-clock { font-family: var(--font-serif); font-size: 15px; font-weight: 700; color: var(--text); }
+.s-place { font-size: 14px; letter-spacing: 0.1em; color: var(--text-2); }
+.s-clock { font-family: var(--font-serif); font-size: 17px; font-weight: 700; color: var(--text); }
 .s-spent { margin-left: 8px; color: #ff9a85; font-size: 12px; animation: s-rise 1.6s var(--ease) both; display: inline-block; }
 .s-question { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
 .s-q-eyebrow { font-size: 11px; letter-spacing: 0.22em; color: #ff8a73; font-weight: 700; }
@@ -41,7 +41,7 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-dot[data-mode="on"] { width: 8px; height: 8px; margin: -4px; background: var(--pencil); box-shadow: 0 0 0 2px rgba(239, 231, 214, 0.5); }
 .s-dot[data-mode="off"] { opacity: 0; }
 /* 시선 안내: 마우스를 놓고 있을 때는 '누르면 둘러본다', 처음 잡았을 때는 '놓는 법'을 잠깐 */
-.s-lookhint { position: absolute; left: 50%; top: calc(50% + 26px); translate: -50% 0; pointer-events: none; font: 500 12px var(--font-ui); letter-spacing: 0.04em; color: rgba(239, 231, 214, 0.82); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); white-space: nowrap; }
+.s-lookhint { position: absolute; left: 50%; top: calc(50% + 26px); translate: -50% 0; pointer-events: none; font: 500 14px var(--font-ui); letter-spacing: 0.04em; color: rgba(239, 231, 214, 0.82); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); white-space: nowrap; }
 .s-lookhint span { position: absolute; left: 50%; top: 0; translate: -50% 0; display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 5px; border-radius: 999px; background: rgba(10, 12, 16, 0.5); opacity: 0; transition: opacity 0.35s; }
 .s-lookhint kbd { padding: 1px 7px; border: 1px solid rgba(239, 231, 214, 0.45); border-radius: 999px; font: 700 10.5px var(--font-ui); letter-spacing: 0.06em; }
 .s-hud.free .s-lookhint .free { opacity: 1; animation: s-lookhint 2.8s ease-in-out infinite; }
@@ -71,7 +71,7 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 @keyframes s-in { from { opacity: 0; transform: translateX(14px); } }
 
 .s-belt { position: absolute; left: 22px; bottom: 18px; display: flex; gap: 6px; align-items: center; }
-.s-belt-item { display: flex; align-items: center; gap: 6px; padding: 5px 9px; background: rgba(12, 14, 18, 0.7); border: 1px solid rgba(239, 231, 214, 0.14); border-radius: 3px; font-size: 12px; color: var(--text-2); }
+.s-belt-item { display: flex; align-items: center; gap: 6px; padding: 5px 9px; background: rgba(12, 14, 18, 0.7); border: 1px solid rgba(239, 231, 214, 0.14); border-radius: 3px; font-size: 13.5px; color: var(--text-2); }
 .s-belt-item.on { background: var(--paper); color: var(--paper-ink); border-color: var(--paper); }
 .s-belt-item.holding { border-color: var(--pencil); color: #ffd2c8; }
 .s-belt-item.dim { background: rgba(12, 14, 18, 0.45); border-color: transparent; color: var(--text-2); }
@@ -136,22 +136,24 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 .s-nb-page .dim { color: var(--paper-ink-2); }
 
 /* ── 도구: 휴대폰 카메라, 펜 ── */
-.s-tool.phone { position: absolute; left: 50%; top: 50%; width: min(46vw, 560px); aspect-ratio: 16 / 10; transform: translate(-50%, -50%); border-radius: 22px; box-shadow: 0 0 0 9px #0b0c0f, 0 0 0 10.5px #2c2f36, 0 30px 60px rgba(0, 0, 0, 0.6); }
+.s-hud:has(.s-tool.phone) .s-lookhint, .s-hud:has(.s-tool.lens) .s-lookhint { display: none; }
+.s-hud:has(.s-tool.phone) .s-prompt, .s-hud:has(.s-tool.lens) .s-prompt { bottom: 11%; } /* 틀 안의 그림을 가리지 않게 틀 아래로 */
+.s-tool.phone { position: absolute; left: 50%; top: 50%; width: min(58vw, 820px); aspect-ratio: 16 / 10; transform: translate(-50%, -50%); border-radius: 22px; box-shadow: 0 0 0 9px #0b0c0f, 0 0 0 10.5px #2c2f36, 0 30px 60px rgba(0, 0, 0, 0.6); }
 .s-phone-cam { position: absolute; inset: 0; border-radius: 14px; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45); }
-.s-phone-bar { position: absolute; left: 14px; top: 10px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px #000; display: flex; align-items: center; gap: 6px; }
+.s-phone-bar { position: absolute; left: 14px; top: 10px; font-size: 14px; color: #fff; text-shadow: 0 1px 3px #000; display: flex; align-items: center; gap: 6px; }
 .s-phone-bar i { width: 7px; height: 7px; border-radius: 50%; background: #ff4a3a; animation: s-blink 1.2s steps(2) infinite; }
 @keyframes s-blink { 50% { opacity: 0.2; } }
 .s-phone-ring { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.55);
   background: conic-gradient(rgba(200, 120, 255, 0.95) calc(var(--p, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 22px, #000 23px); mask: radial-gradient(circle, transparent 22px, #000 23px); }
 .s-tool.phone.found .s-phone-bar::after { content: "· 무언가 깜빡인다"; color: #e2b8ff; }
 /* 견본 렌즈: 유리판 가운데의 렌즈 한 알. 그 너머로만 근적외선이 보인다 */
-.s-tool.lens { position: absolute; left: 50%; top: 50%; width: min(38vh, 380px); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.s-tool.lens { position: absolute; left: 50%; top: 50%; width: min(58vh, 560px); aspect-ratio: 1; transform: translate(-50%, -50%); }
 .s-lens { position: absolute; inset: 0; border-radius: 18px; background: linear-gradient(135deg, rgba(210, 225, 235, 0.1), rgba(160, 185, 200, 0.04)); box-shadow: inset 0 0 0 1.5px rgba(225, 238, 245, 0.34), inset 0 0 26px rgba(200, 225, 240, 0.1), 0 24px 50px rgba(0, 0, 0, 0.45); }
 .s-lens-view { position: absolute; inset: 9%; border-radius: 50%; box-shadow: 0 0 0 5px rgba(20, 22, 26, 0.92), 0 0 0 6.5px rgba(150, 160, 170, 0.5), inset 0 0 44px rgba(120, 20, 10, 0.5); background: radial-gradient(circle, rgba(120, 30, 20, 0.1), rgba(60, 8, 4, 0.3)); }
 .s-lens small { position: absolute; left: 12px; bottom: 8px; font: 600 9.5px/1 ui-monospace, Consolas, monospace; letter-spacing: 0.14em; color: rgba(235, 242, 246, 0.6); }
 .s-lens-ring { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5);
   background: conic-gradient(rgba(255, 110, 80, 0.95) calc(var(--p, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 22px, #000 23px); mask: radial-gradient(circle, transparent 22px, #000 23px); }
-.s-tool.lens .s-phone-bar { left: 0; top: -24px; white-space: nowrap; }
+.s-tool.lens .s-phone-bar { left: 0; top: -28px; white-space: nowrap; }
 .s-tool.lens.found .s-phone-bar::after { content: "· 붉은 빛이 보인다"; color: #ffb9a8; }
 .s-tool.pen { position: absolute; right: 26px; bottom: 60px; }
 .s-pen { display: grid; justify-items: center; gap: 6px; }
@@ -251,7 +253,10 @@ kbd { font: 600 11px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; bac
 /* 렌즈 너머: 가장자리가 붉게 물든다 */
 [data-fx="lens"] .s-fx { opacity: 1; background: radial-gradient(circle at center, transparent 34%, rgba(90, 12, 6, 0.34) 62%, rgba(20, 2, 0, 0.82) 100%); }
 .s-hud[data-scene="1"] .s-top, .s-hud[data-scene="1"] .s-belt, .s-hud[data-scene="1"] .s-dot, .s-hud[data-scene="1"] .s-lookhint, .s-hud[data-scene="1"] .s-look-hint, .s-hud[data-scene="1"] .s-prompt, .s-hud[data-scene="1"] .s-toasts { visibility: hidden; }
-.s-titlecard.end h1 { font-size: 25px; letter-spacing: 0.05em; line-height: 1.5; }
-.s-titlecard.end p { margin-top: 22px; }
+.s-titlecard.end h1 { font-size: clamp(26px, 2.9vw, 40px); letter-spacing: 0.05em; line-height: 1.5; animation: s-titleline 1.4s ease both; }
+.s-titlecard.end h1:nth-child(2) { animation-delay: 1.5s; }
+.s-titlecard.end p { margin-top: 34px; font: 900 clamp(44px, 6vw, 84px) var(--font-serif); letter-spacing: 0.08em; color: var(--text); animation: s-titleline 1.6s 3.2s ease both; }
+.s-titlecard.end p::before { content: ""; display: block; width: 64px; height: 3px; margin: 0 auto 26px; background: #c8321f; }
+@keyframes s-titleline { from { opacity: 0; transform: translateY(8px); } }
 .s-titlecard.out { animation: s-titlecard-out 0.6s ease forwards; }
 @keyframes s-titlecard-out { to { opacity: 0; } }

@@ -141,6 +141,21 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     confirm = false;
     layer.classList.add("sending");
     drawBar();
+    // 읽는 동안: 무엇이 맞는지는 비치지 않는다. 읽는 사람의 모습만 차례로 지나간다.
+    const WAIT = [`${R.to}이 받아 든다.`, "첫 줄부터 읽는다.", "붙인 근거를 한 장씩 넘겨 본다.", "연필을 든다.", "다시 처음으로 돌아가 읽는다.", "아무 말이 없다."];
+    const waitLine = el("p", WAIT[0]), waiting = el("div.r-reading", el("b", R.to), waitLine);
+    layer.append(waiting);
+    sfx.paper();
+    let waitNo = 0;
+    const waitTimer = setInterval(() => {
+      waitNo = Math.min(WAIT.length - 1, waitNo + 1);
+      waitLine.textContent = WAIT[waitNo];
+      waitLine.classList.remove("in");
+      void waitLine.offsetWidth;
+      waitLine.classList.add("in");
+      (waitNo === 3 ? sfx.pencil : sfx.page)();
+    }, 3400);
+    const waitEnd = () => (clearInterval(waitTimer), waiting.remove());
     let graded = null;
     if (llm.online) {
       const req = siteVerdictRequest(def, reportView(def, st));
@@ -152,6 +167,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       }
       if (!graded && llm.online) {
         busy = false;
+        waitEnd();
         layer.classList.remove("sending");
         draw();
         flash("평가가 닿지 않았다. 낸 것으로 치지 않는다. 잠시 뒤에 다시 낼 수 있다.");
@@ -161,8 +177,10 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     submitVerdict(def, st, graded, "llm");
     save();
     busy = false;
+    waitEnd();
     layer.classList.remove("sending");
     draw();
+    sfx.deep(4);
   }
 
   // ── 낸 뒤: 결말, 그리고 진상을 본 뒤의 첨삭 ──
@@ -172,6 +190,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     right.replaceChildren(el("div.r-ending",
       el("em", def.caseTitle),
       el("h2", V.title),
+      el("i.r-rule"),
       el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
       el("p.r-endsub", V.sub),
       V.accused.length ? el("p.r-accused", `가담하지 않은 사람을 지목했다: ${V.accused.join(", ")}`) : null,

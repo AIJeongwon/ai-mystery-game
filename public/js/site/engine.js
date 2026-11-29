@@ -864,6 +864,7 @@ export async function createSite(root, def, opts = {}) {
         hud.setFx(null, null);
         const card = el("div.s-titlecard.end", step.card.map((l, i, all) => el(i === all.length - 1 && all.length > 1 ? "p" : "h1", l)));
         root.append(card);
+        sfx.deep(5);
         await Promise.race([sleep(9000), new Promise((r) => setTimeout(() => window.addEventListener("keydown", r, { once: true }), 1500)), new Promise((r) => setTimeout(() => card.addEventListener("pointerdown", r, { once: true }), 1500))]);
         card.classList.add("out");
         await sleep(600);
@@ -1335,7 +1336,7 @@ export async function createSite(root, def, opts = {}) {
     sun.intensity = (L.sun?.intensity ?? 2) * lightNow.sun;
     scene.background.copy(NIGHT).lerp(DUSK, lightNow.sky);
     // 전등: L.lampOff 깃발이 서 있으면 꺼진다 (스위치). 해가 지고 불까지 끄면 방이 캄캄해진다.
-    const lampWant = L.lampOff && st.flags[L.lampOff] ? 0.03 : 1;
+    const lampWant = L.lampOff && st.flags[L.lampOff] ? 0.07 : 1; // 캄캄해도 책상 줄은 보인다 (큰 화면에서 꺼진 화면처럼 보이지 않게)
     lightNow.lamp += (lampWant - lightNow.lamp) * (lightNow.lamp < 0 ? 1 : Math.min(1, dt * 6));
     if (lightNow.lamp < 0) lightNow.lamp = lampWant;
     const roomK = 0.07 + 0.93 * Math.max(lightNow.lamp, lightNow.sky * 0.75);
@@ -1418,7 +1419,7 @@ export async function createSite(root, def, opts = {}) {
         const x = rect.left - c.left, y = c.bottom - rect.bottom;
         phoneCam.position.copy(camera.position);
         phoneCam.rotation.copy(camera.rotation);
-        phoneCam.fov = tool === "lens" ? 30 : 34;
+        phoneCam.fov = tool === "lens" ? 20 : 22; // 당겨 본다: 멀리 있는 작은 빛이 큰 화면에서도 보이게
         phoneCam.layers.set(0);
         phoneCam.layers.enable(tool === "phone" && irList.length ? 3 : 1); // 휴대폰 화면에는 희보랏빛, 렌즈 너머에는 붉은빛
         phoneCam.aspect = rect.width / rect.height;
@@ -1534,6 +1535,7 @@ export async function createSite(root, def, opts = {}) {
   // 도착 연출: 위아래로 검은 띠가 내려오고 곳과 시각이 뜬다. 화면은 좁게 잡았다가 천천히 물러나며 제자리를 찾는다.
   // 처음 들어선 곳에서는 현장 스케치까지 흐르고, 다시 온 곳에서는 짧게 지나간다. 무엇이든 누르면 걷힌다.
   const cineDue = (def.triggers || []).some((tr) => tr.cine && tr.site === def.id && !st.flags[`trig_${tr.id}`] && lockOpen(tr.when, st)); // 들어서자마자 장면이 이어진다
+  if (cineDue) hud.setScene(true); // 장면이 밝아지기 전에 시계와 허리띠가 비치지 않게
   if (!cineDue && (arrived || (firstVisit && def.sketch))) {
     const long = Boolean(firstVisit && def.sketch), dur = long ? 6.6 : 3.6, hold = long ? 14 : 0, fov0 = camera.fov; // 글이 있으면 읽을 동안 머문다 (누르면 넘어간다)
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -1545,7 +1547,25 @@ export async function createSite(root, def, opts = {}) {
     };
     window.addEventListener("keydown", skip, { once: true });
     canvas.addEventListener("pointerdown", skip, { once: true });
+    // 처음 들어선 곳에 sketchYaw가 있으면: 글이 떠 있는 동안 그쪽(방의 넓은 그림)을 보다가, 글이 걷히면 제자리로 돈다
+    const wide = long && !still && def.sketchYaw != null ? angDiff(def.sketchYaw, P.yaw) : null;
+    let back = 0;
     anims.push((dt) => {
+      if (wide != null) {
+        const holding = !cut && (waited += dt) < dur + hold;
+        if (!holding) {
+          end();
+          back = Math.min(1, back + dt / 1.9);
+        }
+        const k = 1 - ease(back);
+        V.yaw += k * (wide - 0.05 * Math.min(1, waited / 14));
+        camera.fov = fov0 - 7 * k;
+        camera.updateProjectionMatrix();
+        if (back < 1) return true;
+        window.removeEventListener("keydown", skip);
+        canvas.removeEventListener("pointerdown", skip);
+        return false;
+      }
       if (!cut && t >= dur - 1 && (waited += dt) < hold) return true;
       t += dt * (cut ? 5 : 1);
       if (t >= dur - 0.9) end();

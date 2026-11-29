@@ -43,7 +43,7 @@ if (q.has("carry") && def.kind !== "desk") {
 }
 const root = document.getElementById("site");
 const loading = root.querySelector(".s-loading");
-document.title = `${def.title} — 기정사실`;
+document.title = `${def.title} — ${def.caseTitle || "기정사실"}`;
 
 checkHealth(); // AI 연기를 쓸 수 있는지. 못 쓰면 규칙 모드로 간다.
 try {

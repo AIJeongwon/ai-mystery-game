@@ -346,7 +346,7 @@ const RING_ON = { any: [{ flags: ["night_on"] }, { flags: ["lights_off"] }] };
 // secret: 표시도 이름도 뜨지 않는 조사점. 맞는 도구(tool)를 그 빛(source)에 맞추고 있어야만 일어난다.
 const SITES = [
   {
-    id: "oq_newsroom", key: "newsroom", title: "일간 온새 편집국", place: "서울 중구 · 일간 온새 편집국", spawn: "spawn_newsroom", arrive: "spawn_newsroom_door",
+    id: "oq_newsroom", key: "newsroom", title: "일간 온새 편집국", place: "서울 중구 · 일간 온새 편집국", spawn: "spawn_newsroom", arrive: "spawn_newsroom_door", sketchYaw: -1.76,
     sketch: ["월요일 아침 여덟 시 반. 수능이 끝난 지 나흘.", "어젯밤 커뮤니티 「오름」에 글 하나가 올라왔다. 「하나 빼고 다 받았습니다」."],
     light: { sun: { dir: [0.35, 0.5, 0.78], color: 0xffe6c4, intensity: 2.6 }, sunset: 17.4, sky: 0xcfd9e6, ground: 0x6b6257, ambient: 0.55, exposure: 0.9, lamp: 1.3, skyBg: 0xbfd0e2 },
     map: { labels: [{ text: "내 자리", x: -3.45, z: 0.9 }, { text: "데스크", x: 3.8, z: 2.5 }, { text: "복합기", x: -5.5, z: -3.3 }, { text: "엘리베이터", x: 5.6, z: -2.3 }] },
@@ -420,7 +420,7 @@ const SITES = [
     fx: { dust: { box: [-4.3, -3.4, 4.3, 3.4], top: 2.4, count: 200 } },
     // 보이지 않는 빛들. 첫째가 재현 장면에서 깜빡이는 등이다. box: 그 안에 서 있을 때만 보인다(복도에서 본 유리창의 비침).
     ir: [
-      { id: "ring", node: "fx_ir_ring", when: RING_ON, blocked: { flags: ["seated"], shown: ["sup_aisle"] }, size: 0.16, ring: true },
+      { id: "ring", node: "fx_ir_ring", when: RING_ON, blocked: { flags: ["seated"], shown: ["sup_aisle"] }, size: 0.2, ring: true },
       { id: "glass", node: "spot_door_glass", when: RING_ON, size: 0.34, box: [-7.7, -6.4, 7.7, -3.72] },
     ],
     nodes: { sup_front: false, sup_back: false, sup_aisle: false, col_sup_aisle: false, replay_people: false, replay_sheets: false, door_front_closed: false, door_front_open: true },
@@ -480,7 +480,7 @@ const SITES = [
     map: { labels: [{ text: "광학 테이블", x: -1.8, z: 0.1 }, { text: "시험대", x: 2.0, z: -1.2 }, { text: "실험대", x: -1.5, z: -2.6 }, { text: "문", x: 2.85, z: 3.0 }] },
     fx: { dust: { box: [-3.8, -2.8, 3.8, 2.8], top: 2.5, count: 120 } },
     ir: [
-      { id: "remote", node: "fx_ir_remote", size: 0.07 },
+      { id: "remote", node: "fx_ir_remote", size: 0.1 },
       { id: "beam", node: "spot_optics", size: 0.06 },
     ],
     spots: [
