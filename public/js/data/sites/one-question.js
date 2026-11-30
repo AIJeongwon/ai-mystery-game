@@ -1,5 +1,5 @@
-// 「부정행위」 — 게임이 정답을 알려 주지 않는 추리 어드벤처 (docs/intent/one-question-no-answer-deduction.md, docs/roadmap/scenario-one-question.md)
-// 목표는 「부정행위 방법 파헤치기」 하나뿐이다(docs/intent/one-question-single-goal.md). 알아낼 것의 목록도, 무엇을 해 보라는 말도 화면 어디에도 없다.
+// 「부정행위」 — 게임이 정답을 알려 주지 않는 추리 어드벤처 (docs/roadmap/scenario-one-question.md)
+// 목표는 「부정행위 방법 파헤치기」 하나뿐이다. 알아낼 것의 목록도, 무엇을 해 보라는 말도 화면 어디에도 없다.
 // 카드와 조사점의 글은 본 것만 적는다(결론은 적지 않는다). 연결을 채점하지 않고, 추리 쪽지가 저절로 생기지도 않는다.
 // 기록(통계, 영상, 정지 화면)에서 플레이어가 짚고 센 것은 맞든 틀리든 '내 메모'로만 카드에 남는다.
 // 숨은 반응: 조건(도구, 시각, 불, 앉은 자리, 가진 카드)이 맞아야 드러나는 것들. 표시도 안내도 없다.
@@ -513,7 +513,7 @@ const SITES = [
   },
 ];
 
-// ── 마지막 추리 (site/verdict.js, site/report.js) ── docs/intent/one-question-single-goal.md
+// ── 마지막 추리 (site/verdict.js, site/report.js) ──
 // 플레이어에게 주는 것은 goal 하나다. points(밝혔어야 할 것), truth, rubric은 낼 때까지 화면에 나오지 않는다.
 // rubric은 LLM이 없을 때 쓰는 규칙 평가다: claim = 낱말 묶음(묶음마다 하나는 글에 들어 있어야 한다. 부정한 말은 치지 않는다), rival = 함께 내세우면 밝힌 것으로 치지 않는 다른 길, support = 근거 묶음("A1+"는 내 메모가 적힌 카드).
 const REPORT = {

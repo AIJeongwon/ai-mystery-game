@@ -1,4 +1,4 @@
-// 마지막 추리의 규칙 — 화면을 모른다. (docs/intent/one-question-single-goal.md)
+// 마지막 추리의 규칙 — 화면을 모른다. (docs/roadmap/scenario-one-question.md)
 // 목표는 하나다. 플레이어는 칸 하나에 자기 말로 쓰고, 수첩의 카드를 근거로 붙여, 한 번만 낸다.
 // 무엇을 밝혀야 하는지(def.report.points)는 낼 때까지 화면에 나오지 않는다. 낸 글을 그 숨은 기준마다 두 가지로 본다:
 //   글이 그것을 맞게 밝혔는가(claim 0~2), 붙인 근거가 그것을 받치는가(support 0~2).

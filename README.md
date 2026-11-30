@@ -83,7 +83,6 @@ tools/           회귀 지문, 밸런스 봇, 공유 실행과 점검, 에셋 �
 | [알려진 문제](docs/roadmap/known-issues.md) | 지금 있는 결함과 확인하지 못한 부분 |
 | [향후 개발 계획](docs/roadmap/plan.md) | 할 일의 순서, 제안, 정할 것 |
 | [시나리오 「부정행위」](docs/roadmap/scenario-one-question.md) · [평가 기록](docs/roadmap/one-question-evaluations.md) | "새로 시작"에서 여는 3D 사건(수능 AI 부정행위). 정한 것, 사건의 사실, 푸는 방식, 결말 (**스포일러**). 평가를 받아 고친 기록과 시연 5분의 차례 |
-| [의도 기록](docs/intent/) | 「부정행위」의 방향을 사용자와 확정한 날의 기록 |
 | [팀 일정](docs/team-plan.md) · [평가 기준](docs/evaluation.md) | 발표 일정, 평가 항목과 확인 방법 |
 | [브랜치와 PR 운영](CONTRIBUTING.md) · [AI 협업 운영수칙](docs/ai-collaboration.md) · [AI 작업 규칙](AGENTS.md) | 협업 규칙 |
 

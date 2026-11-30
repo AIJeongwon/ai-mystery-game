@@ -1,4 +1,4 @@
-// 「부정행위」 — 게임이 답을 말해 주지 않는 추리 (docs/intent/one-question-no-answer-deduction.md). 화면 없이 규칙만 확인한다.
+// 「부정행위」 — 게임이 답을 말해 주지 않는 추리 (docs/roadmap/scenario-one-question.md). 화면 없이 규칙만 확인한다.
 // 자리 이름이 블록아웃과 맞는지, 카드가 빠짐없이 이어지는지, 진행 중에는 아무것도 채점하지 않는지, 숨은 반응이 조건대로 일어나는지,
 // 마지막 평가가 주장과 근거를 따로 보는지, LLM 없이 편집국에서 결말과 첨삭까지 갈 수 있는지.
 import test from "node:test";
