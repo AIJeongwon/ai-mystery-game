@@ -3,7 +3,8 @@
 // 무엇을 적을지는 reason.js가 고른다. 이 파일은 그것을 종이 위에 옮길 뿐이다.
 import { el } from "./hud.js";
 import { questionsPage, factsPage, peoplePage, pullFact, bookKeys, bookSeen, markBookSeen, bookUnseen, factKey, lineKey, hintsLeft, ponder, PONDER_MINUTES } from "./reason.js";
-import { nextDeadline, fmtClock } from "./state.js";
+import { nextDeadline, fmtClock, memoLines } from "./state.js";
+import { reportView } from "./verdict.js";
 import { sfx } from "./sfx.js";
 
 const ALL_TABS = [
@@ -42,7 +43,7 @@ function wobblyRect(x, y, w, h, r, amp = 0.9) {
 const MARK = { seen: ["✓", "직접 본 것"], heard: ["❝", "들은 것"], false: ["✕", "거짓으로 드러난 것"], note: ["∴", "판에서 이은 것"] };
 
 export function openNotebook({ root, def, st, tab = null, map = null, photos = {}, save = () => {}, onChange = () => {} }) {
-  const TABS = ALL_TABS.filter((t) => !(def.noMap && t.id === "map")); // 걸어 다니지 않는 곳에는 약도가 없다
+  const TABS = ALL_TABS.filter((t) => !(def.noMap && t.id === "map") && !(def.report && t.id === "laws")).map((t) => (t.id === "q" && def.wording?.tab ? { ...t, label: def.wording.tab } : t)); // 걸어 다니지 않는 곳에는 약도가 없다
   let cur = Math.max(0, TABS.findIndex((t) => t.id === (tab || st.book?.tab || "q")));
   let done = null, flipping = false;
   const fresh = new Set(); // 이번에 처음 보이는 줄
@@ -64,13 +65,23 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
   const cls = (key, base) => `${base}${isNew(key) ? ".n-new" : ""}`;
   const head = (title, sub) => el("div.n-head", el("h2", title), el("span", sub || `${fmtClock(st.minute)} · ${def.title}`));
 
+  // ── 목표 (채점하지 않는 사건) ── 목표 하나만 적혀 있다. 무엇을 밝혀야 하는지도, 어떻게 알아낼지도 적혀 있지 않다.
+  function pageAsks() {
+    const R = def.report, v = reportView(def, st);
+    return [head(def.wording?.tab || "목표", null),
+      el(cls("q:goal", "div.n-qnow"), el("em", def.wording?.now || "목표"), el("h3", v.goal), R.sub ? el("p.n-qsub", R.sub) : null),
+      el("p.n-goal-state", v.sent ? "제출 완료" : v.written ? `${R.title}에 작성 중인 내용이 있습니다${v.cards.length ? ` · 근거 ${v.cards.length}장` : ""}.` : `${R.title}에 아직 작성한 내용이 없습니다.`),
+      el("p.n-dim", v.sent ? `${R.to}에게 제출했습니다. 제출 후에는 수정할 수 없습니다.` : `알아낸 내용을 ${R.title}(B)에 직접 작성하고, 수첩의 단서를 근거로 첨부하세요. 준비가 끝나면 편집국에서 ${R.to}에게 제출합니다. (1회만 제출 가능)`)];
+  }
+
   // ── 물음 ──
   function pageQuestions() {
-    const Q = questionsPage(def, st), nowIt = Q.list.find((x) => x.now), out = [head("물음", null)];
+    if (def.report) return pageAsks();
+    const Q = questionsPage(def, st), nowIt = Q.list.find((x) => x.now), out = [head(def.wording?.tab || "물음", null)];
     if (nowIt) {
       const q = nowIt.q;
       out.push(el(cls(`q:${q.id}`, "div.n-qnow"),
-        el("em", "지금의 물음"),
+        el("em", def.wording?.now || "지금의 물음"),
         el("h3", q.text),
         q.sub ? el("p.n-qsub", `→ ${q.sub}`) : null,
         nowIt.total ? el("ul.n-qcards", nowIt.cards.map((c) => el(`li${c.owned ? ".have" : ""}`, el("i", c.owned ? "●" : "○"), c.owned ? c.title : "아직 모른다"))) : null));
@@ -90,7 +101,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
     }
     const past = Q.list.filter((x) => !x.now).reverse();
     if (past.length) {
-      out.push(el("h4", "지나온 물음"), el("ul.n-past", past.map((x) => el("li", el("i", "✓"), el("span", x.q.text),
+      out.push(el("h4", def.wording?.past || "지나온 물음"), el("ul.n-past", past.map((x) => el("li", el("i", "✓"), el("span", x.q.text),
         x.hints.length ? el("small", x.hints.at(-1)) : null))));
     }
     return out;
@@ -117,13 +128,14 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
           el("div",
             el("b", it.title, it.id ? el("sup", it.id) : null, el("time", stamp(it.minute))),
             el("p", it.text),
+            it.id ? memoLines(st, it.id).map((m) => el("p.n-memo", m)) : null,
             refuter ? el("p.n-refute", `→ 「${refuter.title}」로 뒤집혔다`) : null,
             it.pull ? el("button.n-pull", { onclick: () => doPull(it.pull) }, "판에 꽂는다", el("small", "증거판의 카드가 된다")) : null,
             it.pulled ? el("small.n-pulled", "증거판에 꽂혀 있다") : null));
       })));
     }
-    if (groups.length === 1 && groups[0].items.every((x) => def.evidence[x.id]?.carried)) out.push(el("p.n-dim", "이 방에서 본 것은 아직 없다."));
-    out.push(el("p.n-legend", Object.values(MARK).map(([g, t]) => el("span", el("i", g), t))));
+    if (groups.length === 1 && groups[0].items.every((x) => def.evidence[x.id]?.carried)) out.push(el("p.n-dim", "이 장소에서 확인한 단서가 아직 없습니다."));
+    out.push(el("p.n-legend", Object.entries(MARK).filter(([k]) => !def.report || k === "seen" || k === "heard").map(([, [g, t]]) => el("span", el("i", g), t))));
     return out;
   }
   function doPull(cardId) {
@@ -169,7 +181,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
   function pageMap() {
     const out = [head("장소", def.place)];
     const m = map?.();
-    if (!m) return [...out, el("p.n-dim", "이 방의 그림은 아직 그리지 못했다.")];
+    if (!m) return [...out, el("p.n-dim", "평면도를 아직 그리지 못했습니다.")];
     const r = rnd(def.id), S = 52, pad = 36;
     const { minX, maxX, minZ, maxZ } = m.bounds;
     const W = (maxX - minX) * S + pad * 2, H = (maxZ - minZ) * S + pad * 2;
@@ -238,13 +250,15 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
 
   // ── 조작 ──
   function pageKeys() {
-    const rows = def.keys || [["W A S D", "걷는다 (Shift: 빠르게)"], ["마우스", "둘러본다 (화면을 한 번 누르면 마우스가 화면에 잡힌다)"], ["E · 누르기", "눈길이 닿은 붉은 동그라미를 살펴본다"],
-      ["F", "휴대폰 카메라"], ["G", "개조된 펜"], ["I", "가진 물건을 꺼내 본다"], ["Tab", "수첩"], ["B", "증거판"], ["Esc · L", "마우스를 놓는다 (L이나 누르기로 다시 잡는다)"], ["Esc", "닫는다 · 물러난다"]];
-    return [head("조작", "손에 익히는 것"),
+    const rows = def.keys || [["W A S D", "이동 (Shift: 빠르게 이동)"], ["마우스", "시점 이동 (화면을 클릭하면 시점이 고정됩니다)"], ["E · 클릭", "조준한 대상 살펴보기 · 대화하기"],
+      ["F", "휴대폰 카메라"], ["G", "개조된 펜"], ["I", "소지품 확인"], ["Tab", "수첩"], ["B", "증거판"], ["Esc · L", "마우스 커서 표시 (L 또는 클릭으로 다시 시점 고정)"], ["Esc", "닫기 · 대화 종료"]];
+    return [head("조작", "기본 조작 안내"),
       el("ul.n-keys", rows.map(([k, v]) => el("li", el("kbd", k), el("span", v)))),
-      el("h4", "증거판에서"),
-      el("ul.n-keys", [["카드 끌기", "자리를 옮긴다"], ["두 장 누르기", "잇는다 (연필 손잡이를 끌어도 된다)"], ["1 2 3 4", "맞지 않는다 · 같다 · 앞뒤 · 원문"], ["아래로 끌기", "시간 띠에 꽂거나 원고지의 빈칸에 끼운다"]].map(([k, v]) => el("li", el("kbd", k), el("span", v)))),
-      el("p.n-dim", def.keysNote || "살펴보기와 대화에는 게임 속 시간이 든다. 걷는 데는 들지 않는다. 수첩과 증거판을 펼친 동안 시계는 멈춘다.")];
+      el("h4", def.report ? `${def.report.title} 사용법` : "증거판 사용법"),
+      el("ul.n-keys", (def.report
+        ? [["추리 작성", "알아낸 내용을 직접 작성합니다"], ["근거 첨부 · 해제", "수집한 단서를 근거로 첨부합니다 (메모가 적힌 단서는 메모도 함께 첨부됩니다)"], ["제출", `편집국에서 ${def.report.to}에게 제출합니다 (1회 한정)`]]
+        : [["카드 드래그", "위치를 옮깁니다"], ["두 장 클릭", "카드를 연결합니다"], ["1 2 3 4", "모순 · 일치 · 선후 · 원문"], ["아래로 드래그", "시간대나 원고지 빈칸에 배치합니다"]]).map(([k, v]) => el("li", el("kbd", k), el("span", v)))),
+      el("p.n-dim", def.keysNote || "조사와 대화에는 게임 내 시간이 흐릅니다. 이동에는 시간이 들지 않으며, 수첩과 증거판을 연 동안에는 시간이 멈춥니다.")];
   }
 
   const RENDER = { q: pageQuestions, facts: pageFacts, people: pagePeople, map: pageMap, laws: pageLaws, keys: pageKeys };
@@ -268,7 +282,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
     }
     markBookSeen(st, fresh);
     st.book.tab = TABS[cur].id;
-    foot.replaceChildren("수첩을 펼친 동안 시계는 멈춘다 · ", el("kbd", "←"), el("kbd", "→"), " 쪽 넘기기 · ", el("kbd", "Tab"), " 덮는다");
+    foot.replaceChildren("수첩을 연 동안에는 시간이 멈춥니다 · ", el("kbd", "←"), el("kbd", "→"), " 쪽 넘기기 · ", el("kbd", "Tab"), " 닫기");
     drawTabs();
     save();
   }

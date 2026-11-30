@@ -1,6 +1,6 @@
-# 캠페인
+# 캠페인 시나리오 (예전 방식)
 
-> **스포일러 문서입니다.** 프롤로그와 제1장의 줄거리, 증거, 추리의 정답, 결말이 들어 있습니다.
+> 이 문서는 **예전 방식(매체 경영 모드)** 전용 아카이브입니다. 현재 메인 게임인 3D 추리 어드벤처 「부정행위」의 시나리오는 [시나리오 「부정행위」](../roadmap/scenario-one-question.md)를 참고합니다.
 
 근거: `public/js/campaign/engine.js`, `campaign/chapters.js`, `campaign/prologue/`, `campaign/ch1/`, `public/js/ui/cutscene.js`, `ui/casefile.js`
 

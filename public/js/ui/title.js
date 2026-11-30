@@ -6,6 +6,7 @@ import { TIERS } from "../data/progress.js";
 import { llm, checkHealth, setCode, getCode, llmReasonText } from "../llm/api.js";
 import { on } from "../core/bus.js";
 import { music, sfx } from "../audio.js";
+import { startRain } from "./rain.js";
 
 let onStart = null;
 let statusBound = false;
@@ -29,14 +30,14 @@ export function showTitle(startFn) {
         await checkHealth();
         if (llm.online) {
           sfx("good");
-          toast("접속 코드가 확인됐다. AI가 인물을 연기한다.", "good");
+          toast("접속 코드가 확인되었습니다. AI 인물 연기가 활성화됩니다.", "good");
         } else sfx("bad");
       };
       const btn = h("button.btn.small", { onclick: submit }, "확인");
       input.addEventListener("keydown", (e) => e.key === "Enter" && submit());
       return mount(status, h("div.code-box", h("div.code-row", h("span.llm-dot"), input, btn), h("div.code-note", llmReasonText())));
     }
-    mount(status, h("span.llm-dot"), llm.remote ? llmReasonText() : "LLM 미연결 — 규칙 기반 모드로 실행됩니다 (.env의 API 키 확인)");
+    mount(status, h("span.llm-dot"), llm.remote ? llmReasonText() : "AI에 연결되지 않았습니다. AI 없이 정해진 규칙대로 진행합니다.");
   };
   syncLlm();
   if (!statusBound) {
@@ -60,12 +61,13 @@ export function showTitle(startFn) {
       status),
     h("div.title-foot", "이 게임에 나오는 인물·기업·기관·언론사와 사건은 모두 허구이며, 실제와 관련이 없습니다."),
   );
+  startRain(el, $(".title-bg"));
   music("title");
 }
 
 function cont() {
   const g = loadGame();
-  if (!g) return toast("세이브를 읽지 못했다. 버전이 맞지 않을 수 있다.", "bad");
+  if (!g) return toast("세이브 파일을 읽지 못했습니다. 버전이 맞지 않을 수 있습니다.", "bad");
   sfx("stamp");
   onStart(g, false);
 }
@@ -79,7 +81,7 @@ function loadFile() {
       g.time.speed = 0;
       onStart(g, false);
     } catch (e) {
-      toast(`불러오지 못했다: ${e.message}`, "bad");
+      toast(`불러오지 못했습니다: ${e.message}`, "bad");
     }
   };
   inp.click();
@@ -94,15 +96,15 @@ function openNewGame(hasOld) {
     body: h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
       h("div.field", h("label", "당신의 이름"), name),
       h("div.field", h("label", "당신이 세운 매체의 이름"), outlet),
-      h("label.row", { title: "세계 시뮬레이션과 옛 제1장으로 시작한다. 프롤로그 「시험 전」은 열리지 않는다.", style: { fontSize: "13px", color: "var(--text-2)", cursor: "pointer" } }, skip, "사건 없이 매체 경영부터 시작한다 (예전 방식)"),
-      hasOld ? h("div.red", { style: { fontSize: "12.5px" } }, "새로 시작하면 기존 저장이 덮어씌워진다.") : null),
+      h("label.row", { title: "세계 시뮬레이션과 옛 제1장으로 시작합니다. 3D 사건 「부정행위」는 열리지 않습니다.", style: { fontSize: "13px", color: "var(--text-2)", cursor: "pointer" } }, skip, "사건 없이 매체 경영부터 시작하기 (예전 방식)"),
+      hasOld ? h("div.red", { style: { fontSize: "12.5px" } }, "새로 시작하면 기존 저장 데이터를 덮어씁니다.") : null),
     buttons: [
       { label: "취소", ghost: true },
       {
         label: "시작", primary: true, onclick: async () => {
           const r = name.value.trim(), o = outlet.value.trim();
-          if (!r || !o) return toast("이름을 모두 적어야 한다.", "info"), false;
-          if (hasOld && !(await confirmDialog("기존 저장을 지우고 새로 시작합니까?", { danger: true, yes: "새로 시작" }))) return false;
+          if (!r || !o) return toast("이름과 매체 이름을 모두 입력해 주세요.", "info"), false;
+          if (hasOld && !(await confirmDialog("기존 저장 데이터를 지우고 새로 시작할까요?", { danger: true, yes: "새로 시작" }))) return false;
           deleteSave();
           sfx("stamp");
           onStart(newGame({ reporter: r, outlet: o, skipPrologue: skip.checked }), true);
@@ -119,33 +121,34 @@ export function openHelp() {
     title: "도움말", eyebrow: "기정사실(記定事實)", cls: "wide", holdClock: Boolean($("#screen-title").classList.contains("hidden")),
     body: h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
       sec("사건 취재", [
-        "새로 시작하면 세계지도가 열린다. 사건이 들어온 나라에는 붉은 표가 떠 있다.",
-        "나라를 누르면 그 나라의 지도(시·도 단위)가 펴진다. 세계지도에서는 조사나 인터뷰를 하지 않는다.",
-        "사건 핀을 누르면 개요가 보인다. 개요에는 누구나 아는 것만 적혀 있다.",
-        "'현장으로 간다'를 누르면 현장으로 옮겨 간다. 걸어 다니며 살펴보고, 사람과 이야기하고, 단서를 이어 추리한다.",
-        "현장의 진행은 따로 저장된다. 타이틀에서 '이어하기'를 누르면 하던 사건의 개요가 다시 열린다.",
+        "새로 시작하면 세계지도가 열립니다. 사건이 접수된 나라에는 붉은 표시가 뜹니다.",
+        "나라를 클릭하면 해당 국가의 지도(시·도 단위)가 열립니다. 세계지도에서는 조사나 인터뷰를 하지 않습니다.",
+        "사건 핀을 클릭하면 개요를 확인할 수 있습니다. 개요에는 공개된 기본 정보만 적혀 있습니다.",
+        "'현장으로 이동'을 클릭하면 3D 현장으로 이동합니다. 직접 돌아다니며 조사하고 인물과 대화하세요. 무엇을 찾아야 하는지는 게임이 알려 주지 않습니다.",
+        "조사가 끝나면 추리 노트에 직접 내용을 작성하고 근거를 첨부해 제출하세요. 제출은 1회만 가능합니다.",
+        "현장 진행 상황은 자동 저장됩니다. 타이틀에서 '이어하기'를 클릭하면 진행 중이던 사건의 개요가 다시 열립니다.",
       ]),
       sec("기자의 하루 (매체 경영으로 시작했을 때)", [
-        "세계지도 위에 사건이 떠오른다. 표시를 누르면 오른쪽에 사건이 열린다.",
-        "자료 조사 → 현장 취재 → 인터뷰 → 심층 추적 순으로 사실을 모아 「취재 수첩」을 채운다.",
-        "인터뷰 상대는 AI가 연기한다. 질문을 직접 입력하라. 공감·근거·익명 약속은 입을 열게 하고, 넘겨짚기는 닫게 한다.",
-        "'전언'은 한 사람에게만 들은 미확인 사실이다. 두 사람에게 듣거나 문서로 확인하면 '확인'이 된다. 거짓 소문도 섞여 있다.",
-        "기사는 직접 쓴다. 깊은 사실을, 남보다 먼저, 정확하게 쓸수록 많이 읽히고 신뢰가 오른다.",
+        "세계지도 위에 사건이 떠오릅니다. 표시를 클릭하면 오른쪽에 사건 패널이 열립니다.",
+        "자료 조사 → 현장 취재 → 인터뷰 → 심층 추적 순으로 사실을 모아 「취재 수첩」을 채우세요.",
+        "인터뷰 상대는 AI가 연기하며, 질문은 직접 입력합니다. 공감·근거·익명 약속은 입을 열게 하고, 넘겨짚기는 입을 닫게 합니다.",
+        "'전언'은 한 사람에게만 들은 미확인 사실입니다. 두 사람에게 듣거나 문서로 확인하면 '확인'이 됩니다. 거짓 소문도 섞여 있습니다.",
+        "기사는 직접 작성합니다. 깊은 사실을 남보다 먼저, 정확하게 쓸수록 많이 읽히고 신뢰도가 오릅니다.",
       ]),
       sec("매체 경영", [
-        "수익은 광고(조회수), 플랫폼 정산(조회수), 구독료(자정 정산) 세 갈래다.",
-        "신뢰도는 정확한 보도로 오르고, 오보·과장으로 떨어진다. 오보는 사건이 끝날 때 드러난다.",
-        "구독자와 신뢰도를 모아 등급을 올리면 기자를 고용하고 해외 지국을 열 수 있다.",
-        "지국이 있는 나라에서는 소문 단계의 사건이 들어오고, 기사가 현지 독자에게 닿는다.",
-        "경쟁 언론사도 같은 사건을 쫓는다. 먼저, 더 깊이 쓴 쪽이 '단독'을 가져간다.",
+        "수익은 광고(조회수), 플랫폼 정산(조회수), 구독료(자정 정산) 세 갈래로 들어옵니다.",
+        "신뢰도는 정확한 보도로 오르고, 오보·과장으로 떨어집니다. 오보는 사건이 끝날 때 드러납니다.",
+        "구독자와 신뢰도를 모아 등급을 올리면 기자를 고용하고 해외 지국을 열 수 있습니다.",
+        "지국이 있는 나라에서는 소문 단계의 사건이 들어오고, 기사가 현지 독자에게 닿습니다.",
+        "경쟁 언론사도 같은 사건을 쫓습니다. 먼저, 더 깊이 쓴 쪽이 '단독'을 가져갑니다.",
       ]),
       sec("記定 — 문장을 사실로", [
-        "기사 속 한 문장에 도장을 찍으면, 발행되는 순간 그 문장은 세상 모두가 원래 알던 상식이 된다.",
-        "도장은 인주를 먹는다. 인주는 기사가 읽힐수록 차오른다.",
-        "문장이 닿는 범위·세기·지속 시간은 도장의 '각인'에 달렸다. 「記定」 장부에서 인주로 강화한다.",
-        "왜곡이 쌓이면 사람들의 기억에 '잔향'이 남는다. 그리고 도장은 당신만 가진 것이 아니다.",
+        "기사 속 한 문장에 도장을 찍으면, 발행되는 순간 그 문장은 세상 모두가 원래 알던 상식이 됩니다.",
+        "도장은 인주를 소모합니다. 인주는 기사가 읽힐수록 차오릅니다.",
+        "문장이 닿는 범위·세기·지속 시간은 도장의 '각인'에 달렸습니다. 「記定」 장부에서 인주로 강화할 수 있습니다.",
+        "왜곡이 쌓이면 사람들의 기억에 '잔향'이 남습니다. 그리고 도장은 당신만 가진 것이 아닙니다.",
       ]),
-      sec("조작", ["Space 일시정지/재개 · 1·2·3 속도 · 마우스 휠 확대/축소 · 끌어서 이동 · Esc 닫기", "게임은 자정마다 자동 저장된다. 메뉴에서 직접 저장할 수 있다."])),
+      sec("조작", ["Space 일시정지/재개 · 1·2·3 속도 · 마우스 휠 확대/축소 · 드래그 이동 · Esc 닫기", "게임은 자정마다 자동 저장되며, 메뉴에서 직접 저장할 수 있습니다."])),
     buttons: [{ label: "닫기", primary: true }],
   });
 }

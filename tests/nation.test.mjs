@@ -76,16 +76,19 @@ test("사건 핀: 지도가 있는 나라의 시·도 안에 꽂히고, 현장�
     for (const s of kase.sites) assert.ok(SITES[s].place, `${s}: 장소 이름(place)이 있어야 개요에 '지금 있는 곳'이 뜬다`);
   }
   assert.ok(pointInRings(ringsOf(HOME_BASE.country, HOME_BASE.region), ...HOME_BASE.at), "기자의 집이 시·도 밖에 있다");
-  assert.deepEqual(casesIn("410").map((c) => c.id), ["prologue"]);
+  // 지도에 올라 있는 것은 「부정행위」뿐이다. 옛 프롤로그는 자료만 남기고 내렸다 (shelved)
+  assert.deepEqual(casesIn("410").map((c) => c.id), ["onequestion"]);
+  assert.equal(CASE_PINS.find((c) => c.id === "prologue")?.shelved, true);
   assert.deepEqual(casesIn("392"), []);
   assert.deepEqual(caseCounts(), { "410": 1 });
 });
 
 test("개요에는 현장에서 알아낼 것을 적지 않는다", () => {
   // 지도에서는 누구나 아는 것만 보인다. 사람 이름, 학교와 학원, 수법은 현장에서 나온다.
-  const spoilers = ["도현", "목원", "서로재수", "가람", "안경", "사인펜", "펜", "배수정", "7명", "14번"];
+  const spoilers = ["도현", "목원", "서로재수", "가람", "안경", "사인펜", "펜", "배수정", "7명", "14번",
+    "태윤", "하나틀림", "새솔", "렌즈", "카메라", "CCTV", "깜빡", "보조등", "적외선", "시계", "루미온", "나래"];
   for (const c of CASE_PINS) {
-    const text = [c.title, c.where, c.when, c.travel, ...c.outline].join(" ");
+    const text = [c.title, c.where, c.when, c.travel, ...c.outline, ...(c.wire || []).flatMap((it) => [it.src, it.text])].join(" ");
     for (const w of spoilers) assert.equal(text.includes(w), false, `${c.id}: 개요에 '${w}'가 있다`);
   }
 });

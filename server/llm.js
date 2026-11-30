@@ -43,7 +43,7 @@ async function callLLM(body, who) {
   const messages = cleanMessages(body.messages);
   if (!messages) throw Object.assign(new Error("messages 형식이 올바르지 않습니다"), { status: 400 });
   const system = typeof body.system === "string" ? body.system.slice(0, 40_000) : undefined;
-  const cap = who.remote ? TASK_CAPS[task] : 16_000;
+  const cap = TASK_CAPS[task] ?? 16_000; // 이름이 있는 작업은 내 PC에서도 같은 상한을 쓴다
   const maxTokens = Math.max(64, Math.min(Number(body.maxTokens) || 1024, cap));
   const useThinking = body.thinking === true;
   if (who.remote && (!body.schema || typeof body.schema !== "object")) throw Object.assign(new Error("schema가 필요합니다"), { status: 400 });
@@ -100,9 +100,30 @@ async function callLLM(body, who) {
   return { ok: true, text, ms, stop: response.stop_reason };
 }
 
+// 다른 사이트가 사용자의 브라우저를 시켜 이 주소를 부르는 것을 막는다 (요금이 나가는 호출이다).
+// JSON이 아닌 본문은 받지 않는다: 다른 출처에서 application/json을 보내려면 사전 요청이 필요하고, 이 서버는 그것을 허락하지 않는다.
+// 내 PC에서 온 요청은 Origin이 있으면 Host와 같아야 한다.
+export function crossSite(req, who) {
+  const type = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") return "content_type";
+  const origin = req.headers.origin;
+  if (!who.remote && origin) {
+    let host = "";
+    try {
+      host = new URL(origin).host;
+    } catch {
+      return "origin";
+    }
+    if (host !== req.headers.host) return "origin";
+  }
+  return null;
+}
+
 export async function handleLLM(req, res) {
   if (!client) return send(res, 503, { ok: false, error: "no_api_key" });
   const who = whoIs(req);
+  const refused = crossSite(req, who);
+  if (refused) return send(res, refused === "content_type" ? 415 : 403, { ok: false, error: refused });
   if (who.remote) {
     const auth = checkCode(req, who.ip);
     if (!auth.ok) return send(res, 401, { ok: false, error: auth.reason });

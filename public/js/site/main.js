@@ -36,6 +36,10 @@ try {
   if (def.kind === "desk") window.__site = await (await import("./desk.js")).createDesk(root, def, { fresh });
   else window.__site = await (await import("./engine.js")).createSite(root, def, { stats: q.has("stats"), blockout: q.has("blockout"), fresh });
   loading?.remove();
+  if (cheatOn() && window.__site?.refresh) {
+    const sites = Object.values(SITES).filter((s) => s.kind !== "desk" && saveKeyOf(s) === saveKeyOf(def)).map((s) => ({ id: s.id, title: s.title }));
+    window.__cheat = (await import("./cheat-panel.js")).installCheat({ api: window.__site, sites });
+  }
 } catch (e) {
   console.error(e);
   if (loading) loading.textContent = `현장을 열지 못했다: ${e?.message || e}`;

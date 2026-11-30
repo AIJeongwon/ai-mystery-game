@@ -7,6 +7,8 @@
 //   where     곳 (지도에서 보이는 만큼만)       when  때       travel  가는 데 걸리는 시간
 //   outline   개요. 누구나 아는 것만 적는다. 현장에서 알아낼 것은 적지 않는다
 //   first     현장에 처음 들어설 곳과 시각. 사건 자료와 같아야 한다 (tests/nation.test.mjs가 본다)
+//   wire      세계지도 위로 흐르는 그날 아침의 소식. 개요와 마찬가지로 현장에서 알아낼 것은 적지 않는다
+//   shelved   지도에 올리지 않는다. 자료는 남아 있어 주소(/site.html?case=<id>)로는 열린다
 //
 // 실제 지명만 쓴다. 사람, 학교, 학원, 기관, 매체의 이름은 모두 지어낸 것이다.
 
@@ -24,10 +26,39 @@ export const HOME_BASE = { country: "410", region: "KR-11", at: [126.905, 37.556
 
 export const CASE_PINS = [
   {
+    // 3D 캠페인의 사건 (docs/roadmap/scenario-one-question.md). 2026-11-28에 지도에 올렸다
+    id: "onequestion", country: "410", region: "KR-11", at: [126.978, 37.566],
+    eyebrow: "사건", title: "「부정행위」",
+    where: "서울", when: "수능 나흘 뒤, 월요일 아침",
+    travel: "서울 시내입니다. 별도의 이동 시간이 들지 않습니다.",
+    wire: [
+      { src: "국가시험원", text: "\"시험 중에 답을 받았다는 글은 근거 없다\" 아침 일찍 해명 발표" },
+      { src: "오름", text: "일요일 밤의 글 「하나 빼고 다 받았습니다」 조회 8만 넘겨" },
+      { src: "일간 온새", text: "지난 목요일 보도 「부정행위 7건, 사전에 전원 적발」" },
+      { src: "학원가", text: "수능 끝난 은행사거리, 재수 선행반 현수막 내걸려" },
+      { src: "날씨", text: "서울 흐림 · 아침 기온 1도 · 은행잎 거의 져" },
+    ],
+    outline: [
+      "지난 목요일, 대학수학능력시험이 전국에서 치러졌다.",
+      "국가시험원은 부정행위 시도를 시험 전에 모두 잡아냈다고 발표했다. 나는 그 발표를 받아 기사로 썼다.",
+      "일요일 밤, 수험생 커뮤니티에 글 하나가 올라왔다. 시험 중에 답을 받았고, 하나만 빼고 다 맞혔다는 글이다.",
+    ],
+    first: { place: "서울 중구 · 일간 온새 편집국", clock: "월요일 오전 8시 30분" },
+  },
+  {
+    // 옛 3D 캠페인의 프롤로그. 「부정행위」가 대신하므로 지도에서는 내렸다 (자료와 현장은 그대로 있다)
+    shelved: true,
     id: "prologue", country: "410", region: "KR-11", at: [126.875, 37.527],
     eyebrow: "프롤로그", title: "「시험 전」",
     where: "서울", when: "수능 다음 날, 금요일 아침",
     travel: "서울 안이다. 가는 데 시간이 들지 않는다.",
+    wire: [
+      { src: "일간 세한", text: "이번 수능 철저한 감독 이행 끝에 시험 전 AI부정행위 전부 검거" },
+      { src: "국가시험관리원", text: "대학수학능력시험 시행 결과 발표" },
+      { src: "수험생 광장", text: "가채점 인증 글 하나에 밤새 댓글 수백 개" },
+      { src: "학원가", text: "수능 다음 날 아침, 「기적의 재수」 현수막 내걸려" },
+      { src: "날씨", text: "서울 맑음 · 아침 기온 3도 · 은행잎 절정" },
+    ],
     outline: [
       "목요일, 대학수학능력시험이 전국에서 치러졌다.",
       "당국은 시험이 시작되기 전에 부정행위를 모두 잡아냈다고 발표했다.",
@@ -37,5 +68,7 @@ export const CASE_PINS = [
   },
 ];
 
-export const casesIn = (country) => CASE_PINS.filter((c) => c.country === country);
-export const caseCounts = () => CASE_PINS.reduce((m, c) => ((m[c.country] = (m[c.country] || 0) + 1), m), {});
+// 지도에 올라 있는 사건
+export const OPEN_PINS = CASE_PINS.filter((c) => !c.shelved);
+export const casesIn = (country) => OPEN_PINS.filter((c) => c.country === country);
+export const caseCounts = () => OPEN_PINS.reduce((m, c) => ((m[c.country] = (m[c.country] || 0) + 1), m), {});

@@ -131,7 +131,7 @@ export function renderCanon(el, ctx) {
           h("div.row", { style: { justifyContent: "flex-end" } }, h("button.btn.small.primary", { onclick: () => emit("ui:revert", c) }, icon("stamp", 14), "환원(還元)"))))));
     }
     if (past.length) body.append(h("div.sect", h("h4", "지나간 문장"), past.map((c) => h("div.canon-card.ended", h("div.sent", { style: { fontSize: "13.5px" } }, `「${c.belief}」`),
-      h("div.fx", h("span", { reverted: "환원됨", retract: "거둠", fade: "바램" }[c.ended?.how] || "끝남"), h("span", fmtDate(c.ended?.t ?? c.at, { short: true })))))));
+      h("div.fx", h("span", { revert: "환원됨", reverted: "환원됨", retract: "거둠", fade: "바램" }[c.ended?.how] || "끝남"), h("span", fmtDate(c.ended?.t ?? c.at, { short: true })))))));
   } else {
     body.append(h("div.muted", { style: { fontSize: "12.5px", lineHeight: 1.6 } }, "도장에 새김을 더할수록 문장이 멀리, 세게, 오래 닿는다. 값은 인주로 치른다."));
     for (const [key, s] of Object.entries(STAMP)) {

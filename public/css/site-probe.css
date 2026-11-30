@@ -217,12 +217,14 @@
 .w-oldbar button { padding: 5px 12px; border: 1px solid #8a6f2c; border-radius: 13px; background: rgba(255, 255, 255, 0.55); font-size: 12px; color: #4a3a12; }
 .w-oldbar button:hover { background: #fff; }
 
+.k-now { grid-column: 1 / -1; margin: 4px 0 0; text-align: right; font: 500 11.5px/1.45 var(--font-ui); color: var(--paper-ink-2, #6b6457); }
+.k-now.on { color: var(--pencil); font-weight: 700; }
 /* 오려 둘 수 있는 대목 */
 .w-pick { position: relative; cursor: pointer; outline: 1.5px dashed transparent; outline-offset: 6px; border-radius: 2px; transition: outline-color 0.12s, background 0.12s; }
 .w-pick:hover { outline-color: rgba(200, 50, 31, 0.5); }
 .w-pick.sel { outline: 2.5px solid var(--pencil); background: rgba(200, 50, 31, 0.07); }
 .w-pick.cut { outline: 1.5px dashed rgba(200, 50, 31, 0.7); background: repeating-linear-gradient(-45deg, rgba(200, 50, 31, 0.06) 0 8px, transparent 8px 16px); }
-.w-pick.cut::after { content: "✂ 오려 둠"; position: absolute; right: -4px; top: -16px; padding: 2px 8px; background: var(--pencil); color: #fff; font: 700 10.5px/16px var(--font-ui); border-radius: 2px; letter-spacing: 0.04em; }
+.w-pick.cut::after { content: "수첩에 있음"; position: absolute; right: -4px; top: -16px; padding: 2px 8px; background: var(--pencil); color: #fff; font: 700 10.5px/16px var(--font-ui); border-radius: 2px; letter-spacing: 0.04em; }
 tr.w-pick { outline-offset: -1px; }
 tr.w-pick.cut::after { content: none; }
 
@@ -322,7 +324,7 @@ tr.w-pick.cut::after { content: none; }
 .p-stage.paper .l-table th { background: #f3eee2; font: 700 12px/30px var(--font-serif); letter-spacing: 0.2em; color: #b3423a; border-bottom: 1.5px solid #b3423a; border-left: 1px solid rgba(179, 66, 58, 0.45); }
 .p-stage.paper .l-table td { font: 23px/30px var(--font-hand); border-bottom: 1px solid rgba(60, 90, 150, 0.3); border-left: 1px solid rgba(179, 66, 58, 0.3); }
 .p-stage.paper .l-table td.l-gut, .p-stage.paper .l-table th.l-gut { border-left: 0; font: 10.5px/30px var(--mono); }
-.p-stage.paper .l-table .t-num { font-size: 26px; }
+.p-stage.paper .l-table td.t-num { font-size: 26px; }
 
 /* ══════════ 돈의 흐름 ══════════ */
 .f-paper { min-height: 0; padding: 6px 10px; background-color: #f4f1e6; background-image: linear-gradient(rgba(60, 100, 150, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(60, 100, 150, 0.1) 1px, transparent 1px), var(--fiber); background-size: 21px 21px, 21px 21px, 180px 180px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55); rotate: -0.25deg; display: grid; place-items: center; overflow: hidden; }

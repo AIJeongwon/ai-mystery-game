@@ -7,6 +7,7 @@ import { SITES, CASES } from "../public/js/data/sites/index.js";
 import { newSiteState, saveSite, loadSite, loadSaved, carryInto, apply } from "../public/js/site/state.js";
 import { savePhotos, loadPhotos } from "../public/js/site/photos.js";
 import { prepareSite, loadCaseProgress } from "../public/js/site/progress.js";
+import { setText, toggleCard, submitVerdict, reportView, reviewView } from "../public/js/site/verdict.js";
 
 const ROOT_KEY = "gijeongsasil.save.v1";
 const gate = SITES.prologue_gate, room = SITES.mokwon_room12;
@@ -214,4 +215,86 @@ test("현장 백업이 없는 기존 파일은 읽되 현재 브라우저의 다
   assert.equal(loadGame().meta.reporter, "예전 기자");
   assert.equal(loadCaseProgress("prologue"), null);
   assert.equal(values.get("gijeongsasil.audio"), "음량 설정");
+});
+
+function reportReady(sent = false) {
+  setG(newGame({ reporter: "기자", outlet: "신문", seed: 15 }));
+  saveGame();
+  const def = SITES.oq_newsroom, st = newSiteState(def);
+  apply(st, { evidence: ["M3"], memo: { M3: { note: "흑백 화면을 보았으나 보고하지 않았다." } } });
+  setText(def, st, "카메라의 적외선 보조등으로 답을 전달했습니다.");
+  toggleCard(def, st, "M3");
+  if (sent) submitVerdict(def, st);
+  saveSite(st);
+  return st;
+}
+
+for (const sent of [false, true]) {
+  test(`새 사건의 메모·추리·평가를 저장 파일로 왕복한다 (${sent ? "제출 후" : "작성 중"})`, (t) => {
+    const { values } = storage(t), before = reportReady(sent), def = SITES.oq_newsroom;
+    const file = exportSave();
+    values.clear();
+    importSave(file);
+    const resumed = loadCaseProgress("onequestion").state;
+    assert.deepEqual(reportView(def, resumed), reportView(def, before));
+    assert.deepEqual(resumed.memo, before.memo);
+    assert.deepEqual(resumed.verdict, before.verdict);
+    assert.deepEqual(reviewView(def, resumed), reviewView(def, before));
+  });
+}
+
+test("새 추리·메모·평가의 자료형이 손상된 파일은 기존 기록을 덮어쓰지 않는다", (t) => {
+  const { values } = storage(t);
+  reportReady(true);
+  const original = exportSave(), before = new Map(values);
+  const changes = [
+    (s) => { s.report = null; },
+    (s) => { s.report = []; },
+    (s) => { s.report.text = { invalid: true }; },
+    (s) => { s.report.cards = {}; },
+    (s) => { s.report.cards = [null]; },
+    (s) => { s.report.sent = "제출"; },
+    (s) => { s.report.answers = []; },
+    (s) => { s.report.answers = { old: null }; },
+    (s) => { s.report.answers = { old: { text: 5 } }; },
+    (s) => { s.report.answers = { old: { cards: "M3" } }; },
+    (s) => { s.memo = []; },
+    (s) => { s.memo.M3 = null; },
+    (s) => { s.memo.M3.note = { invalid: true }; },
+    (s) => { s.verdict = {}; },
+    (s) => { s.verdict.points = {}; },
+    (s) => { s.verdict.points[0].claim = 3; },
+    (s) => { s.verdict.points[0].support = "충분"; },
+    (s) => { s.verdict.points[0].note = {}; },
+    (s) => { s.verdict.accused = "pyeon"; },
+    (s) => { s.verdict.summary = []; },
+    (s) => { s.verdict.ending = "없는 결말"; },
+    (s) => { s.verdict.by = null; },
+    (s) => { s.verdict.minute = "오후"; },
+  ];
+  for (const change of changes) {
+    const file = JSON.parse(original);
+    change(file.fieldwork.sites.onequestion);
+    assert.throws(() => importSave(JSON.stringify(file)), /세이브 형식/);
+    assert.deepEqual(values, before);
+  }
+});
+
+test("새 항목이 없거나 의문별 추리가 있는 예전 저장도 계속 읽는다", (t) => {
+  storage(t);
+  reportReady();
+  const original = exportSave(), def = SITES.oq_newsroom;
+  for (const answers of [null, { old: { text: "카메라가 답을 빛으로 전달했다.", cards: ["M3"] } }]) {
+    const file = JSON.parse(original), st = file.fieldwork.sites.onequestion;
+    delete st.memo;
+    delete st.report;
+    delete st.verdict;
+    if (answers) st.report = { answers, sent: false };
+    importSave(JSON.stringify(file));
+    const resumed = loadSite(def), view = reportView(def, resumed);
+    assert.deepEqual(resumed.memo, {});
+    assert.equal(resumed.verdict, null);
+    assert.equal(view.text, answers ? answers.old.text : "");
+    assert.deepEqual(view.cards.map((c) => c.id), answers ? ["M3"] : []);
+  }
 });

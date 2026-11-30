@@ -1,0 +1,119 @@
+/* 기정사실 — 깜빡임 읽기. 왼쪽에는 낡은 녹화기, 오른쪽에는 정답표와 센 것을 찍은 띠.
+   틀(.p-stage, .p-body, 쪽지, 붉은 동그라미)은 site-probe.css의 것을 그대로 쓴다. */
+.p-stage.blink .p-slips { left: 428px; bottom: 344px; width: 720px; } /* 쪽지는 녹화 화면의 아래쪽에 자막처럼 뜬다 */
+.p-stage.blink button:focus-visible { outline: 2px solid var(--pencil); outline-offset: 2px; }
+.k-wrap { display: grid; grid-template-columns: 796px 1fr; gap: 24px; height: 100%; padding: 2px 30px 14px; align-items: start; }
+.k-left { display: grid; gap: 14px; min-width: 0; }
+.k-right { display: grid; gap: 20px; min-width: 0; padding-top: 2px; }
+
+/* ══════════ 녹화기 ══════════ */
+.k-dvr { padding: 14px 14px 12px; border-radius: 10px; background: linear-gradient(#34363b, #1b1d20); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.k-screen { position: relative; width: 768px; height: 480px; border-radius: 4px; overflow: hidden; background: #000; cursor: pointer; box-shadow: 0 0 0 1px #000, 0 0 46px rgba(190, 205, 220, 0.1); }
+.k-screen canvas { display: block; width: 768px; height: 480px; }
+.k-osd, .k-mode { position: absolute; top: 15px; font: 600 17px/1 var(--mono); letter-spacing: 0.05em; color: #f3f3ef; text-shadow: 0 0 4px #000, 1px 1px 0 #000, -1px -1px 0 rgba(0, 0, 0, 0.6); pointer-events: none; white-space: nowrap; }
+.k-osd { left: 18px; display: flex; align-items: center; gap: 12px; }
+.k-osd time { font-variant-numeric: tabular-nums; }
+.k-mode { right: 18px; font-size: 15px; }
+.k-rec { width: 11px; height: 11px; border-radius: 50%; background: #e5432f; box-shadow: 0 0 6px rgba(229, 67, 47, 0.7); animation: k-rec 1.2s steps(1) infinite; }
+.k-screen.paused .k-rec { animation: none; opacity: 0.55; }
+@keyframes k-rec { 50% { opacity: 0.15; } }
+.k-big { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; padding-left: 5px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.5); border: 1.5px solid rgba(243, 243, 239, 0.55); color: #f3f3ef; font: 24px/1 var(--font-ui); font-style: normal; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.k-screen.paused .k-big { opacity: 0.9; }
+
+/* 재생 띠와 단추 */
+.k-deck { display: grid; gap: 8px; padding: 12px 4px 0; color: var(--text-2); }
+.k-scrub { position: relative; height: 42px; cursor: pointer; touch-action: none; }
+.k-track { position: absolute; left: 0; right: 0; top: 13px; height: 6px; border-radius: 3px; background: rgba(239, 231, 214, 0.14); overflow: hidden; }
+.k-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(239, 231, 214, 0.5); }
+.k-knob { position: absolute; top: 6px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--paper); box-shadow: 0 0 8px rgba(255, 255, 255, 0.45); pointer-events: none; }
+.k-marks { position: absolute; inset: 0; pointer-events: none; }
+.k-mark { position: absolute; top: 0; width: 3px; height: 10px; margin-left: -1.5px; border-radius: 1px; background: #ff8a73; animation: n-fade 0.3s ease both; } /* 찍어 둔 번쩍임 */
+.k-mark.seen { background: transparent; box-shadow: inset 0 0 0 1px #ff8a73; opacity: 0.75; } /* 보았지만 아직 찍지 않은 번쩍임 */
+.k-scale span { position: absolute; top: 29px; translate: -50% 0; font: 11px/1 var(--mono); color: var(--text-3); pointer-events: none; }
+.k-scale span:first-child { translate: 0 0; }
+.k-scale span:last-child { translate: -100% 0; }
+.k-btns { display: flex; align-items: center; gap: 8px; }
+.k-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px; border: 1px solid rgba(239, 231, 214, 0.2); border-radius: 3px; background: rgba(12, 14, 18, 0.55); color: var(--text-2); font: 600 12.5px/1 var(--font-ui); white-space: nowrap; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.k-btn:hover { background: var(--paper); color: var(--paper-ink); border-color: var(--paper); }
+.k-play { min-width: 132px; justify-content: space-between; color: var(--text); border-color: rgba(239, 231, 214, 0.4); }
+.k-speeds { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+.k-speeds em { margin-right: 5px; font: 700 10.5px/1 var(--font-ui); letter-spacing: 0.16em; color: var(--text-3); font-style: normal; }
+.k-speed { min-width: 46px; justify-content: center; font-family: var(--mono); }
+.k-speed.on { background: var(--paper); color: var(--paper-ink); border-color: var(--paper); }
+
+/* 방금 본 것을 센다: 숫자 도장 다섯 */
+.k-count { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; padding: 14px 22px 13px; background-color: var(--paper); background-image: var(--fiber); color: var(--paper-ink); border-radius: 2px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5); rotate: -0.3deg; }
+.k-count-say p { font: 13px/1.6 var(--font-ui); color: var(--paper-ink-2); text-wrap: pretty; }
+.k-count-say .k-last { margin-top: 5px; font: 23px/28px var(--font-hand); color: #171c2b; }
+.k-stamps { display: grid; grid-template-columns: repeat(5, 62px); gap: 8px 9px; }
+.k-stamps small { grid-column: 1 / -1; justify-self: end; font-size: 11.5px; color: var(--paper-ink-2); }
+.k-stamp { display: grid; grid-auto-flow: column; place-content: center; align-items: baseline; gap: 1px; height: 62px; padding: 0; border: 2px solid var(--ink-blue); border-radius: 50%; background: rgba(255, 255, 255, 0.45); color: var(--ink-blue); font: 600 12px/1 var(--font-ui); box-shadow: 0 3px 0 rgba(37, 50, 77, 0.4); transition: background 0.12s, color 0.12s, translate 0.12s, box-shadow 0.12s; }
+.k-stamp b { font: 700 25px/1 var(--font-serif); }
+.k-stamp:hover:not(:disabled) { background: var(--ink-blue); color: #fff; translate: 0 -2px; box-shadow: 0 5px 0 rgba(37, 50, 77, 0.4); }
+.k-stamp:active:not(:disabled) { translate: 0 3px; box-shadow: none; }
+.k-stamp:disabled { opacity: 0.32; cursor: default; }
+
+/* ══════════ 정답표와 띠 ══════════ */
+.k-sheet { position: relative; padding: 18px 20px 16px; background-color: #f6f4ee; background-image: var(--fiber); color: #1d2030; border-radius: 2px; box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55); }
+.k-sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2.5px double var(--ink-blue); }
+.k-sheet-head b { font: 700 18px/1.3 var(--font-serif); letter-spacing: 0.04em; }
+.k-sheet-head span { font-size: 11.5px; color: var(--paper-ink-2); white-space: nowrap; }
+.k-rail { position: relative; }
+.k-keys { display: grid; grid-auto-flow: column; grid-auto-columns: var(--cw); outline: 1px solid rgba(37, 50, 77, 0.6); background: #fffefa; }
+.k-key { display: grid; grid-template-rows: 20px 36px; justify-items: center; align-items: center; box-shadow: inset -1px 0 0 rgba(37, 50, 77, 0.26); transition: box-shadow 0.2s; }
+.k-key:last-child { box-shadow: none; }
+.k-key small { justify-self: stretch; text-align: center; font: 700 11px/20px var(--font-ui); color: #4a5266; background: rgba(37, 50, 77, 0.09); box-shadow: inset 0 -1px 0 rgba(37, 50, 77, 0.26); }
+.k-key b { font: 400 22px/1 var(--font-serif); color: #14161f; }
+.k-key.on { box-shadow: inset -1px 0 0 rgba(37, 50, 77, 0.26), inset 0 -3px 0 var(--ink-blue); } /* 띠가 대어진 칸 */
+.k-key.on:last-child { box-shadow: inset 0 -3px 0 var(--ink-blue); }
+/* 띠가 놓이는 자리: 정답표의 칸을 따라 옅은 금이 내려온다 */
+.k-zone { position: relative; height: 124px; margin-top: 3px; background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--cw) - 1px), rgba(37, 50, 77, 0.12) calc(var(--cw) - 1px) var(--cw)); }
+.k-strip { position: absolute; left: 0; top: 2px; z-index: 1; display: flex; background-color: var(--memo); background-image: var(--fiber); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32); cursor: grab; touch-action: none; transition: left 0.22s var(--ease), top 0.25s var(--ease), rotate 0.25s var(--ease), box-shadow 0.2s; }
+.k-strip::before, .k-strip::after { content: ""; position: absolute; top: 0; bottom: 0; width: 7px; background: inherit; }
+.k-strip::before { right: 100%; clip-path: polygon(100% 0, 10% 7%, 70% 15%, 0 24%, 60% 33%, 15% 42%, 75% 52%, 5% 61%, 65% 70%, 20% 80%, 70% 89%, 0 100%, 100% 100%); }
+.k-strip::after { left: 100%; clip-path: polygon(0 0, 80% 6%, 30% 15%, 100% 25%, 35% 34%, 90% 44%, 25% 53%, 95% 63%, 40% 72%, 85% 82%, 30% 91%, 100% 100%, 0 100%); }
+.k-strip.loose { top: 14px; rotate: -2.4deg; box-shadow: 0 12px 20px rgba(0, 0, 0, 0.36); } /* 아직 정답표에 대지 않았다 */
+.k-strip.drag { top: 2px; rotate: 0deg; transition: none; cursor: grabbing; box-shadow: 0 14px 24px rgba(0, 0, 0, 0.4); }
+.k-strip.pick { cursor: crosshair; }
+.k-strip.done { cursor: default; }
+.k-cell { position: relative; display: grid; grid-template-rows: 46px 40px 16px; justify-items: center; align-items: center; width: var(--cw); height: 102px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #1d2030; cursor: inherit; box-shadow: inset -1px 0 0 rgba(92, 84, 72, 0.3); transition: background 0.12s; }
+.k-cell:last-child { box-shadow: none; }
+.k-cell time { writing-mode: vertical-rl; font: 600 11.5px/1 var(--mono); letter-spacing: 0.03em; color: var(--paper-ink-2); }
+.k-cell b { font: 700 26px/1 var(--font-serif); color: var(--ink-blue); rotate: -3deg; }
+.k-cell:nth-child(even) b { rotate: 2.5deg; }
+.k-cell i { font: 700 12px/1 var(--font-ui); font-style: normal; color: rgba(70, 72, 80, 0.62); } /* 정답과 같은 칸에 연필로 그은 표 */
+.k-cell.blank::after, .k-cell.seen::after { content: ""; position: absolute; left: 8px; right: 8px; top: 78px; border-top: 1.5px dashed rgba(92, 84, 72, 0.4); }
+.k-cell.pop b { animation: k-stamp 0.3s cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+@keyframes k-stamp { from { scale: 2; opacity: 0; } }
+.k-strip:not(.pick):not(.done) .k-cell.has:hover, .k-strip:not(.pick):not(.done) .k-cell.seen:hover { background: rgba(37, 50, 77, 0.09); }
+.k-strip.pick .k-cell:hover { background: rgba(200, 50, 31, 0.14); }
+.k-cell.odd { z-index: 2; }
+.k-cell .p-ring { left: -6px; top: 43px; }
+.k-cap { display: flex; align-items: baseline; gap: 16px; min-height: 36px; margin-top: 6px; }
+.k-cap h5 { margin: 0; white-space: nowrap; }
+.k-match { font: 26px/34px var(--font-hand); color: #171c2b; white-space: nowrap; }
+.k-match b { padding: 0 3px; font: 700 24px/1 var(--font-serif); color: var(--ink-blue); }
+.k-match small { margin-left: 14px; font: 12px/1 var(--font-ui); color: var(--paper-ink-2); }
+.k-match.none { color: var(--paper-ink-2); }
+.k-ctl { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px dashed rgba(92, 84, 72, 0.35); white-space: nowrap; }
+.k-slide { display: flex; align-items: center; gap: 7px; }
+.k-slide span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--paper-ink-2); }
+.k-arrow { width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--ink-blue); border-radius: 3px; background: rgba(255, 255, 255, 0.5); color: var(--ink-blue); font-size: 13px; transition: background 0.12s, color 0.12s; }
+.k-arrow:hover:not(:disabled) { background: var(--ink-blue); color: #fff; }
+.k-arrow:disabled { opacity: 0.28; cursor: default; }
+.k-tool { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px 0 10px; border: 1.5px solid var(--pencil); border-radius: 3px; background: transparent; color: var(--pencil); font: 700 13px/1 var(--font-ui); transition: background 0.12s, color 0.12s; }
+.k-tool i { width: 20px; height: 5px; border-radius: 1px 3px 3px 1px; background: currentColor; rotate: -38deg; } /* 붉은 색연필 */
+.k-tool:hover { background: var(--pencil-soft); }
+.k-tool.on { background: var(--pencil); color: #fff; }
+.k-submit { margin-left: auto; padding: 0 14px; }
+.k-done { margin-left: auto; padding: 7px 12px; border: 1.5px solid currentColor; border-radius: 3px; font: 700 12px/1 var(--font-ui); letter-spacing: 0.1em; color: var(--pencil); rotate: -2deg; }
+
+/* 옆 종이: 찾을 것, 지금까지 */
+.k-note { position: relative; display: grid; grid-template-columns: 1fr 204px; gap: 0 26px; align-items: start; padding: 20px 22px 16px; background-color: var(--paper); background-image: var(--fiber); color: var(--paper-ink); border-radius: 2px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5); rotate: 0.4deg; }
+.k-note::before { content: ""; position: absolute; left: 50%; top: -9px; width: 86px; height: 24px; margin-left: -43px; background: rgba(226, 213, 160, 0.72); rotate: -2deg; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.k-note .l-ask { margin-bottom: 0; }
+.k-note .l-rule, .k-read { grid-column: 1 / -1; }
+.k-so { list-style: none; margin: 0; padding: 0; }
+.k-so li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px dotted rgba(92, 84, 72, 0.35); font: 12.5px/1.5 var(--font-ui); color: var(--paper-ink-2); }
+.k-so li b { font: 400 23px/28px var(--font-hand); color: #171c2b; white-space: nowrap; }
+.k-read { margin-top: 14px; padding: 10px 14px; border: 2.5px double var(--pencil); font: 24px/30px var(--font-hand); color: #7a1c10; rotate: -0.6deg; text-wrap: pretty; animation: p-gain 0.5s 0.2s cubic-bezier(0.2, 1.2, 0.3, 1) both; }

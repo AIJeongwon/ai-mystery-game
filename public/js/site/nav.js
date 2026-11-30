@@ -2,6 +2,7 @@
 // 충돌 면은 축에 나란한 상자(col_*)뿐이라고 본다. 블록아웃에서 그렇게 만든다.
 
 const CELL = 0.2;
+const NEAR = 1.6; // 목표에 닿지 못할 때 이만큼 안까지 다가갈 수 있으면 거기로 간다
 
 // boxes: [{ minX, maxX, minZ, maxZ }]
 export function makeNav(boxes, radius = 0.24) {
@@ -105,9 +106,20 @@ export function findPath(nav, sx, sz, tx, tz) {
       if (ng < g[ni]) { g[ni] = ng; f[ni] = ng + hx(ni); from[ni] = cur; open.push(ni); }
     }
   }
-  if (from[ti] < 0 && ti !== si) return null;
+  let end = ti;
+  if (from[ti] < 0 && ti !== si) {
+    // 목표 옆의 빈 칸이 가구 사이에 갇힌 자리일 때: 걸어서 닿는 칸 가운데 목표에 가장 가까운 곳으로 간다 (NEAR 안일 때만)
+    let best = -1, bestD = NEAR;
+    for (let i = 0; i < N; i++) {
+      if (!closed[i]) continue;
+      const d = Math.hypot(nav.minX + (i % w) * CELL - tx, nav.minZ + Math.floor(i / w) * CELL - tz);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best < 0) return null;
+    end = best;
+  }
   const cells = [];
-  for (let i = ti; i >= 0; i = from[i]) { cells.push(i); if (i === si) break; }
+  for (let i = end; i >= 0; i = from[i]) { cells.push(i); if (i === si) break; }
   cells.reverse();
   const pts = cells.map((i) => [nav.minX + (i % w) * CELL, nav.minZ + Math.floor(i / w) * CELL]);
   // 곧게 펴기: 보이는 데까지 건너뛴다

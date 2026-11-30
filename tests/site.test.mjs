@@ -271,6 +271,12 @@ test("현장 걷기: 가구를 돌아서 가고, 막힌 곳에는 들어가지 �
   // 막힌 곳을 누르면 가장 가까운 빈 자리까지 간다
   const q = findPath(nav, 0, -2, 0, 0);
   assert.ok(q && !blocked(nav, ...q[q.length - 1]));
+  // 목표 옆의 빈 칸이 가구에 갇힌 자리이면, 걸어서 닿는 가장 가까운 곳까지 간다. 멀면 가지 않는다
+  const ring = (r) => [wall("col_r0", -r, r, -r, -r + 0.4), wall("col_r1", -r, r, r - 0.4, r), wall("col_r2", -r, -r + 0.4, -r, r), wall("col_r3", r - 0.4, r, -r, r)];
+  const pen = makeNav([...boxes.slice(0, 4), ...ring(1)]);
+  const r1 = findPath(pen, 0, -2.4, 0, 0);
+  assert.ok(r1 && !blocked(pen, ...r1[r1.length - 1]) && Math.hypot(...r1[r1.length - 1]) < 1.6, "갇힌 자리 바로 바깥까지 간다");
+  assert.equal(findPath(makeNav([...boxes.slice(0, 4), ...ring(2)]), 0, -2.8, 0, 0), null, "멀리 갇힌 자리로는 가지 않는다");
 });
 
 test("증거판 데이터: 잇기·추리·시간 띠가 가리키는 카드가 모두 있다", () => {

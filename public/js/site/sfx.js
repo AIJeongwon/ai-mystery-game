@@ -117,6 +117,24 @@ export const sfx = {
     });
     tone("square", 90, 60, 0.03, 0.05, 0.05);
   },
+  // 낮게 깔리는 소리: 결말이 나올 때, 그날의 장면이 끝날 때
+  deep(dur = 4) {
+    const c = ac();
+    if (!c) return;
+    const t = c.currentTime;
+    for (const [f, peak] of [[55, 0.16], [82.5, 0.07], [110, 0.045]]) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.9);
+      g.gain.linearRampToValueAtTime(peak * 0.6, t + dur * 0.6);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+  },
   setMuted(v) {
     muted = Boolean(v);
   },

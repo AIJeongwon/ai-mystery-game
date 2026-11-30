@@ -49,3 +49,17 @@ test("자동 조회를 허용해도 다른 코드의 반복 대입은 제한한�
   Date.now.mock.mockImplementation(() => start + 15 * 60_000 + 1);
   assert.equal((await health("test-access-fixture", ip)).reason, null);
 });
+
+test("LLM 중계는 JSON 본문만 받고, 내 PC에서는 다른 출처의 요청을 받지 않는다", async () => {
+  const { crossSite } = await import("../server/llm.js");
+  const local = { remote: false }, away = { remote: true };
+  const h = (headers) => ({ headers });
+  assert.equal(crossSite(h({ "content-type": "application/json", host: "localhost:5174", origin: "http://localhost:5174" }), local), null);
+  assert.equal(crossSite(h({ "content-type": "application/json; charset=utf-8", host: "127.0.0.1:5174" }), local), null);
+  assert.equal(crossSite(h({ "content-type": "text/plain", host: "localhost:5174" }), local), "content_type");
+  assert.equal(crossSite(h({ host: "localhost:5174" }), local), "content_type");
+  assert.equal(crossSite(h({ "content-type": "application/json", host: "localhost:5174", origin: "https://evil.example" }), local), "origin");
+  assert.equal(crossSite(h({ "content-type": "application/json", host: "localhost:5174", origin: "null" }), local), "origin");
+  // 공유 주소로 들어온 사람은 접속 코드 헤더가 지킨다 (터널이 Host를 바꿀 수 있어 Origin을 견주지 않는다)
+  assert.equal(crossSite(h({ "content-type": "application/json", host: "localhost:5174", origin: "https://share.example" }), away), null);
+});

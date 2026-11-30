@@ -1,6 +1,6 @@
 # 사건 설계
 
-이 게임에서 '사건'은 두 가지입니다. 세계가 저절로 만들어 내는 **사건 유형**과, 캠페인이 지도 위에 놓는 **장(章)의 각본 사건**입니다. 각각을 새로 쓸 때 정할 항목을 적습니다. 지금 있는 사건의 내용은 [세계 시뮬레이션](design/world.md)과 [캠페인](design/campaign.md)에 있습니다.
+이 게임에서 '사건'은 세 가지입니다. 세계가 저절로 만들어 내는 **사건 유형**, 예전 방식의 캠페인이 지도 위에 놓는 **장(章)의 각본 사건**, 그리고 "새로 시작"에서 여는 **3D 현장 사건**(지금은 「부정행위」)입니다. 이 문서는 앞의 둘을 새로 쓸 때 정할 항목을 적습니다. 3D 현장 사건의 자료 형식(`data/cases.js`의 핀과 `data/sites/<이름>.js`)은 [3D 현장](dev/site.md)의 '데이터 형식'에, 「부정행위」의 내용은 [시나리오](roadmap/scenario-one-question.md)에 있습니다. 지금 있는 사건의 내용은 [세계 시뮬레이션](design/world.md)과 [캠페인](design/campaign.md)에 있습니다.
 
 ## 세계 사건 유형
 
@@ -30,9 +30,9 @@
 | `deductions.js` | 추리: 필요한 증거(`need`), 물음, 선택지, 정답, 오답마다 틀린 까닭(`why`), 맞혔을 때의 문장(`success`) |
 | `scenes.js` | 무대가 되는 각본 사건: 장소·분야·규모, 개요와 진상, 사실(깊이, 확보되는 증거 `ev`, 공개 조건 설명 `cond`와 판정 규칙 `disclosure`), 취재원(성격 `persona`, 숨기는 사정 `secret`, 아는 사실 `knows`, 연기 지침 `script`, 직접 가야 만나는지 `onsiteOnly`) |
 | `beats.js` | 비트의 배열. 비트는 `enter`(진입 연출), `objective`(제목, 상황별 힌트, 항목별 완료 조건), `watch`(매번 확인할 것), `done`(완료 조건), `exit`(퇴장 연출) |
-| `index.js` | 장 객체: `id`, `label`, `beats`. 있으면 `evidence`, `deductions`, `scenes`, `canons`, `finals`(환원 뒤 직접 쓰는 기사), `worldSetup`, `quietDecree` |
+| `index.js` | 장 객체: `id`, `label`, `beats`. 있으면 `evidence`, `deductions`, `scenes`, `canons`, `finals`(환원 뒤 직접 쓰는 기사), `worldSetup`, `quietDecree`, `field`(true면 현장 취재로 진행하는 장. `core/store.js`의 `FIELD_CHAPTERS`와 맞춘다) |
 
-- 장 객체의 항목 뜻은 `campaign/chapters.js` 머리에 있습니다. 필요 없는 파일은 뺍니다(프롤로그에는 증거와 추리가 없습니다). 컷신 배경은 `public/assets/bg/`, 초상은 `public/assets/portrait/`와 `portrait/thumb/`에 넣습니다.
+- 장 객체의 항목 뜻은 `campaign/chapters.js` 머리에 있습니다. 필요 없는 파일은 뺍니다(`prologue`는 3D 현장까지 데려가는 장이라 비트 하나뿐입니다). 컷신 배경은 `public/assets/bg/`, 초상은 `public/assets/portrait/`와 `portrait/thumb/`에 넣습니다.
 - 엔진(`campaign/engine.js`)과 화면에는 특정 장의 내용을 적지 않습니다. 장마다 다른 동작이 필요하면 장 객체에 항목을 더하고 엔진이 읽게 합니다.
 - `disclosure`는 대안 배열입니다. 대안 하나 안의 `trust`(최소 신뢰도), `evidence`(모두 확보해야 하는 증거 번호), `ask`(각 낱말 묶음에서 하나 이상 질문에 포함)를 모두 충족하면 공개합니다. `always: true`는 인사 이후 바로 답할 수 있는 사실입니다. 설명문만 쓰고 판정 규칙을 빼면 공개하지 않습니다. 이전 저장에도 등록된 각본의 현재 규칙을 적용합니다.
 
@@ -42,5 +42,6 @@
 |---|---|
 | `tests/content.test.mjs` | 사건 유형의 형식, 규칙 서사 틀, 치환자, 취재원이 없는 사실을 안다고 적히지 않았는지, 분야마다 유형이 있는지 |
 | `tests/campaign.test.mjs` | 등록된 모든 장의 비트와 목표 형식, 추리가 요구하는 증거와 정답·오답 까닭, 무대의 사건 유형·나라·의제와 취재원이 아는 사실, 수수께끼 후보와 환원 기사 설정, 그림 파일 |
+| `tests/one-question.test.mjs`, `tests/nation.test.mjs`, `tests/site.test.mjs` | 3D 현장 사건: 사건의 규칙과 결말, 지도 핀과 현장 자료의 일치, 현장 엔진 |
 | `npm run check` | 린트, 시험 전체, 회귀 지문 |
 | 브라우저 | 장은 처음부터 끝까지 플레이합니다. 공개 규칙의 차단·허용은 자동 시험으로 확인하지만, 다양한 표현의 질문과 실제 LLM 대사·증언 번호의 일치는 직접 확인합니다 |
