@@ -3,6 +3,7 @@ import { bindRng, bindIds, hash01, clamp } from "./util.js";
 import { COUNTRIES } from "../data/countries.js";
 import { OUTLETS, RIVAL_IDS, ACTORS, AGENDAS, HOME, CAT_KEYS } from "../data/world.js";
 import { ECON } from "../data/progress.js";
+import { captureFieldSave, fieldSaveWrites, writeStorage } from "./field-save.js";
 
 export let G = null;
 export function setG(g) {
@@ -155,7 +156,8 @@ export function deleteSave() {
   } catch { /* 무시 */ }
 }
 export function exportSave() {
-  return JSON.stringify(G);
+  const fieldwork = captureFieldSave();
+  return JSON.stringify(Object.keys(fieldwork.sites).length || Object.keys(fieldwork.photos).length ? { ...G, fieldwork } : G);
 }
 export function importSave(text) {
   const g = readSave(text);

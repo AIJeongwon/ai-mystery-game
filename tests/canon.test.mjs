@@ -131,8 +131,27 @@ test("각인: 인주 상한 안에서 모든 단계를 살 수 있다", { todo: 
     const cap = INK_CAP(lv);
     const next = Object.keys(lv).filter((k) => lv[k] < STAMP[k].max && STAMP[k].cost[lv[k]] <= cap).sort((a, b) => STAMP[a].cost[lv[a]] - STAMP[b].cost[lv[b]])[0];
     if (!next) break;
-    lv[next]++;
+    addInk(cap);
+    const before = g.canon.ink, cost = STAMP[next].cost[lv[next]];
+    assert.equal(upgradeStamp(next), true);
+    assert.equal(g.canon.ink, before - cost, "강화 비용은 기존 값대로 소모한다");
   }
   const stuck = Object.keys(lv).filter((k) => lv[k] < STAMP[k].max).map((k) => `${STAMP[k].name} ${lv[k]}→${lv[k] + 1}단 (인주 ${STAMP[k].cost[lv[k]]}, 상한 ${INK_CAP(lv)})`);
   assert.deepEqual(stuck, []);
+});
+
+test("최대 강화 후 세계 범위 세기 5의 문장을 실제로 찍을 수 있다", () => {
+  const g = fresh(101);
+  g.canon.unlocked = true;
+  for (const [key, def] of Object.entries(STAMP)) g.canon.lv[key] = def.max;
+  addInk(INK_CAP(g.canon.lv) * 2);
+  assert.equal(g.canon.ink, 430);
+  const ap = resolveDecree("대한민국 정부의 지지가 세계적으로 높아졌다.", {
+    belief: "대한민국 정부의 지지가 세계적으로 높아졌다", valid: true, scope: "world", reaction: "",
+    effects: [{ target: "country:410", attr: "appr", dir: "up", mag: 5 }],
+  }, decreeTargets(null), null);
+  assert.equal(ap.cost, 419);
+  assert.ok(ap.ok, ap.problems.join(" / "));
+  assert.ok(enact(ap, { articleId: "max_ink_test", title: "시험" }));
+  assert.equal(g.canon.ink, 11);
 });
