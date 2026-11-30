@@ -209,10 +209,10 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
   const ctx = canvas.getContext?.("2d") || null;
   const back = ctx && makeBack(), over = ctx && makeOver(), noise = ctx ? makeNoise() : [];
   const timeEl = el("time"), modeEl = el("span.k-mode");
-  const screenEl = el("div.k-screen", { title: "누르면 돌리거나 멈춘다", onclick: () => toggle() },
+  const screenEl = el("div.k-screen", { title: "클릭하여 재생 / 일시정지", onclick: () => toggle() },
     canvas, el("div.k-osd", el("i.k-rec"), el("span", B.cam || "복도 1"), timeEl), modeEl, el("i.k-big", "▶"));
   const fillEl = el("i.k-fill"), knobEl = el("i.k-knob"), marksEl = el("div.k-marks");
-  const scrub = el("div.k-scrub", { role: "slider", "aria-label": "녹화의 어디를 볼지", "aria-valuemin": "0", "aria-valuemax": String(dur) },
+  const scrub = el("div.k-scrub", { role: "slider", "aria-label": "영상 재생 위치", "aria-valuemin": "0", "aria-valuemax": String(dur) },
     el("div.k-track", fillEl), marksEl, knobEl,
     el("div.k-scale", [0, 1, 2, 3, 4].map((k) => el("span", { style: { left: `${k * 25}%` } }, hhmm(B.from + Math.round(((B.to - B.from) * k) / 4))))));
   const playLabel = el("span");
@@ -220,15 +220,15 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
   const speedBtns = SPEEDS.map((s) => el("button.k-btn.k-speed", { type: "button", title: s === 1 ? "1배속으로 재생" : `${s}배속으로 재생`, onclick: () => setSpeed(s) }, `×${s}`));
   const deck = el("div.k-deck", scrub, el("div.k-btns",
     playBtn,
-    el("button.k-btn", { type: "button", title: "방금 지나간 것을 다시 본다", onclick: () => jump(-10) }, "10초 되감기"),
+    el("button.k-btn", { type: "button", title: "10초 전으로 이동", onclick: () => jump(-10) }, "10초 되감기"),
     el("button.k-btn", { type: "button", onclick: () => jump(-30) }, "◀◀ 30초 뒤로"),
     el("button.k-btn", { type: "button", onclick: () => jump(30) }, "30초 앞으로 ▶▶"),
     el("div.k-speeds", el("em", "배속"), speedBtns)));
   const lastEl = el("p.k-last"), nowEl = el("p.k-now");
-  const stampBtns = [1, 2, 3, 4, 5].map((n) => el("button.k-stamp", { type: "button", "aria-label": `${n}번 번쩍였다고 찍는다`, onclick: () => stampNow(n) }, el("b", String(n)), "번"));
+  const stampBtns = [1, 2, 3, 4, 5].map((n) => el("button.k-stamp", { type: "button", "aria-label": `${n}회 깜빡임 기록`, onclick: () => stampNow(n) }, el("b", String(n)), "회"));
   const countEl = el("div.k-count",
-    el("div.k-count-say", el("h5", M ? "본 것을 적는다" : "방금 본 것을 센다"), el("p", M ? "화면에서 본 것을 그 자리에서 숫자로 찍어 둘 수 있다. 놓쳤으면 되감아 다시 본다." : "번쩍임이 지나간 바로 뒤에, 유리창이 몇 번 번쩍였는지 찍는다. 놓쳤으면 되감아 다시 본다."), lastEl),
-    el("div.k-stamps", stampBtns, el("small", "자판의 ", el("kbd", "1"), " ~ ", el("kbd", "5"), " 로도 찍는다"), nowEl));
+    el("div.k-count-say", el("h5", M ? "관찰 내용 기록" : "깜빡임 횟수 세기"), el("p", M ? "화면에서 본 횟수를 바로 숫자로 기록할 수 있습니다. 놓쳤다면 되감아 다시 확인하세요." : "깜빡임이 지나간 직후 유리창이 몇 회 깜빡였는지 기록하세요. 놓쳤다면 되감아 다시 확인하세요."), lastEl),
+    el("div.k-stamps", stampBtns, el("small", "키보드 ", el("kbd", "1"), " ~ ", el("kbd", "5"), " 키로도 입력 가능"), nowEl));
 
   // ── 오른쪽: 정답표와 띠 ──
   const keyEl = el("div.k-keys"), strip = el("div.k-strip");
@@ -286,7 +286,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     scrub.setAttribute("aria-valuetext", timeEl.textContent);
     // 숫자는 방금 지나간 번쩍임 하나에 적힌다. 어느 것에 적히는지 늘 보여 준다.
     const near = locked() ? -1 : nearBurst();
-    text(nowEl, near >= 0 ? `지금 찍으면 ${hhmm(B.bursts[near].at)}에 본 것으로 적힌다.` : "번쩍임을 본 바로 뒤에 찍는다. 띠의 칸을 눌러 고칠 수도 있다.");
+    text(nowEl, near >= 0 ? `지금 입력하면 ${hhmm(B.bursts[near].at)} 기록으로 저장됩니다.` : "깜빡임을 본 직후 입력하세요. 아래 띠의 칸을 클릭해 수정할 수도 있습니다.");
     nowEl.classList.toggle("on", near >= 0);
   }
   // 영상 속 시간으로 sec초 나아간다. 빨리 돌리던 중에 번쩍임이 다가오면 그 앞에서 제 빠르기로 돌아온다.
@@ -298,7 +298,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
         to = Math.max(pos, starts[i] - LEAD);
         speed = 1;
         if (M) resumeAt = starts[i] + (B.bursts[i].n * CYCLE) / 1000 + 2.5;
-        if (!told && !locked()) F.slip(M ? "화면에서 무언가 번쩍였다. 그 대목은 1배속으로 돌아간다." : "유리창에 무언가 비친다. 느리게 돌려서 센다.");
+        if (!told && !locked()) F.slip(M ? "화면에서 깜빡임이 감지되어 1배속으로 전환됩니다." : "유리창에 불빛이 비칩니다. 1배속으로 확인하세요.");
         told = true;
       }
     } else if (resumeAt != null && cruise > 1 && to >= resumeAt) {
@@ -412,11 +412,11 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     if (locked()) return false;
     const i = nearBurst();
     if (i < 0) {
-      F.slip(M ? "여기에는 찍을 것이 없다." : "여기에는 셀 것이 없다. 번쩍임을 본 바로 뒤에 찍는다.");
+      F.slip(M ? "현재 구간에는 기록할 깜빡임이 없습니다." : "현재 구간에는 셀 깜빡임이 없습니다. 깜빡임을 본 직후 입력하세요.");
       return false;
     }
     const had = blinkView(def, st, id).cells[i]?.n != null;
-    lastNote = had ? `${hhmm(B.bursts[i].at)}에 찍어 둔 것을 ${n}번으로 고쳤다.` : `${hhmm(B.bursts[i].at)}의 번쩍임을 ${n}번으로 찍었다.`;
+    lastNote = had ? `${hhmm(B.bursts[i].at)} 기록을 ${n}회로 수정했습니다.` : `${hhmm(B.bursts[i].at)} 깜빡임을 ${n}회로 기록했습니다.`;
     return stamp(i, n);
   }
   function slide(q) {
@@ -536,31 +536,31 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     }));
     popped = null;
 
-    put(capEl, el("h5", M ? "본 것을 찍은 띠" : "센 것을 찍은 띠"),
-      M ? (keyOn ? el(`p.k-match${placed ? "" : ".none"}`, placed ? `${offset}번부터 ${offset + total - 1}번까지 대어 놓았다` : "띠는 옆으로 밀 수 있다") : null)
-        : placed ? el("p.k-match", "이 자리에서 ", el("b", String(matches)), "칸이 같다", el("small", `${offset}번부터 ${offset + total - 1}번까지 대었다`))
-        : el("p.k-match.none", "띠를 정답표 아래에 대어 본다"));
+    put(capEl, el("h5", M ? "관찰 기록 띠" : "깜빡임 기록 띠"),
+      M ? (keyOn ? el(`p.k-match${placed ? "" : ".none"}`, placed ? `${offset}번부터 ${offset + total - 1}번 위치에 맞춰 두었습니다` : "띠를 좌우로 밀어 정답표와 비교할 수 있습니다") : null)
+        : placed ? el("p.k-match", "현재 위치에서 ", el("b", String(matches)), "칸 일치", el("small", `${offset}번부터 ${offset + total - 1}번까지`))
+        : el("p.k-match.none", "띠를 정답표 아래에 맞춰 보세요"));
     const at = placed ? v.slots.indexOf(offset) : -1;
     put(ctlEl,
       !keyOn ? null : el("div.k-slide",
-        el("button.k-arrow", { type: "button", "aria-label": "띠를 왼쪽으로 한 칸 민다", disabled: v.done || at === 0 || null, onclick: () => nudge(-1) }, "◀"),
-        el("span", "띠를 민다", el("kbd", "←"), el("kbd", "→")),
-        el("button.k-arrow", { type: "button", "aria-label": "띠를 오른쪽으로 한 칸 민다", disabled: v.done || at === v.slots.length - 1 || null, onclick: () => nudge(1) }, "▶")),
-      M || v.done ? null : el(`button.k-tool${tool ? ".on" : ""}`, { type: "button", "aria-pressed": String(tool), title: "누른 다음 띠의 칸을 누른다 (Shift를 누른 채 칸을 눌러도 된다)", onclick: () => setTool(!tool) }, el("i"), tool ? "짚을 칸을 누른다" : "어긋난 칸을 짚는다"),
-      M ? el("button.l-submit.k-submit", { type: "button", disabled: !stamped && !v.noted ? true : null, onclick: () => submit() }, stamped || !v.noted ? "찍은 것을 수첩에 적어 둔다" : "적어 둔 것을 지운다")
-        : v.done ? el("span.k-done", "카드로 만들었다") : el("button.l-submit.k-submit", { type: "button", onclick: () => submit() }, "읽은 것을 적어 둔다"));
+        el("button.k-arrow", { type: "button", "aria-label": "띠를 왼쪽으로 한 칸 이동", disabled: v.done || at === 0 || null, onclick: () => nudge(-1) }, "◀"),
+        el("span", "띠 이동", el("kbd", "←"), el("kbd", "→")),
+        el("button.k-arrow", { type: "button", "aria-label": "띠를 오른쪽으로 한 칸 이동", disabled: v.done || at === v.slots.length - 1 || null, onclick: () => nudge(1) }, "▶")),
+      M || v.done ? null : el(`button.k-tool${tool ? ".on" : ""}`, { type: "button", "aria-pressed": String(tool), title: "클릭 후 띠의 칸을 선택하세요 (Shift+클릭 가능)", onclick: () => setTool(!tool) }, el("i"), tool ? "어긋난 칸 선택" : "어긋난 칸 표시"),
+      M ? el("button.l-submit.k-submit", { type: "button", disabled: !stamped && !v.noted ? true : null, onclick: () => submit() }, stamped || !v.noted ? "기록한 내용 수첩에 저장" : "저장된 메모 삭제")
+        : v.done ? el("span.k-done", "카드로 저장됨") : el("button.l-submit.k-submit", { type: "button", onclick: () => submit() }, "기록 저장"));
 
     put(marksEl, cells.map((c) => (c.n != null || known.has(c.i) ? el(`i.k-mark${c.n != null ? "" : ".seen"}`, { style: { left: `${((starts[c.i] / dur) * 100).toFixed(2)}%` } }) : null)));
     for (const b of stampBtns) b.disabled = v.done;
-    text(lastEl, v.done ? "다 읽었다. 영상은 다시 돌려 볼 수 있다." : lastNote || (stamped ? `지금까지 번쩍임 ${stamped}개를 적어 두었다.` : "아직 적어 둔 것이 없다."));
+    text(lastEl, v.done ? "분석이 끝났습니다. 영상은 다시 재생할 수 있습니다." : lastNote || (stamped ? `지금까지 ${stamped}칸을 기록했습니다.` : "아직 기록한 내용이 없습니다."));
 
     if (M) {
       put(noteEl,
-        el("div", el("h5", "이 자료"), el("p.l-ask", B.prompt)),
-        el("div", el("h5", "지금까지"), el("ul.k-so",
-          el("li", el("span", "찍은 칸"), el("b", `${stamped}/${total}`)),
-          keyOn ? el("li", el("span", "띠의 자리"), el("b", placed ? `${offset}번부터` : "대지 않았다")) : null)),
-        v.noted ? el("div", el("h5", "수첩에 적어 둔 것"), el("p.l-ask", v.noted)) : null);
+        el("div", el("h5", "자료 안내"), el("p.l-ask", B.prompt)),
+        el("div", el("h5", "기록 현황"), el("ul.k-so",
+          el("li", el("span", "기록한 칸"), el("b", `${stamped}/${total}`)),
+          keyOn ? el("li", el("span", "정렬 위치"), el("b", placed ? `${offset}번부터` : "미정렬")) : null)),
+        v.noted ? el("div", el("h5", "수첩에 저장된 메모"), el("p.l-ask", v.noted)) : null);
       F.clock();
       return;
     }

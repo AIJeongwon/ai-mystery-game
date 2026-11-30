@@ -8,11 +8,6 @@ import { siteNpcRequest, siteNpcTurn } from "../llm/tasks/site-npc.js";
 
 export const TALK_MINUTES = 4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// 을/를: 마지막 한글 글자의 받침을 본다 ("9번 자리를", "시계와 연필 점을")
-const eul = (word) => {
-  const last = [...String(word)].reverse().find((c) => c >= "가" && c <= "힣");
-  return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "를" : "을";
-};
 
 // 내민 것을 받아 보는 한 줄. 카드가 무슨 내용인지, 누구에게 내미는지와 상관없이 차례대로 돌려 쓴다.
 // 갈리는 것은 카드의 종류뿐이다: 물건과 문서는 건네거나 찍어 보내고, 받아 적은 말과 오려 둔 글은 읽어 준다.
@@ -32,8 +27,8 @@ const iGa = (word) => {
 };
 
 export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
-  const W = npc.phone ? { show: "보낸다", things: "보낼 것", leave: "전화를 끊는다 (Esc)", none: "아직 보낼 것이 없다", ask: "이것을 보내며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" }
-    : { show: "내민다", things: "내밀 것", leave: "대화를 마친다 (Esc)", none: "아직 내밀 것이 없다", ask: "이것을 내밀며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" };
+  const W = npc.phone ? { show: "전송", things: "보낼 단서", leave: "통화 종료 (Esc)", none: "보낼 수 있는 단서가 없습니다", ask: "이 단서를 보내며 질문하기 (내용 없이 Enter만 눌러도 됩니다)" }
+    : { show: "제시", things: "제시할 단서", leave: "대화 종료 (Esc)", none: "제시할 수 있는 단서가 없습니다", ask: "이 단서를 제시하며 질문하기 (내용 없이 Enter만 눌러도 됩니다)" };
   const titleOf = (id) => def.evidence[id]?.title || id;
   const me = (st.npc[npc.id] ||= { trust: npc.trust ?? 50, said: [], turns: 0, log: [], chat: [] });
   me.log ||= [];
@@ -46,9 +41,9 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
   const tray = el("div.s-talk-tray");
   const kindsEl = el("div.s-talk-kinds"); // 카드가 많아지면 종류로 거른다
   const showing = el("p.s-talk-showing"); // 지금 내밀고 있는 것
-  const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", spellcheck: "false", autocomplete: "off", placeholder: "무엇을 물을까 (Enter로 묻는다)" });
+  const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", spellcheck: "false", autocomplete: "off", placeholder: "질문을 입력하세요 (Enter로 전송)" });
   const mode = el("span.s-talk-mode");
-  const sendBtn = el("button.s-talk-send", { onclick: () => send() }, "묻는다");
+  const sendBtn = el("button.s-talk-send", { onclick: () => send() }, "질문");
   const layer = el(`div.s-talk${npc.phone ? ".phone" : ""}`,
     el("div.s-talk-card",
       el("div.s-talk-head", el("b", npc.name), el("span", npc.role), npc.phone ? el("em.s-talk-call", "전화 통화 중") : null, mode, el("button.s-talk-leave", { onclick: () => close() }, W.leave)),
@@ -81,14 +76,14 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
       },
     }, def.report ? null : el("i", id), titleOf(id))));
     if (!ids.length) tray.append(el("span.dim", W.none));
-    showing.replaceChildren(...(picked.length ? [el("em", W.show), ...picked.map((id) => el("b", titleOf(id))), el("small", "다시 누르면 뺀다 · 두 장까지")] : []));
+    showing.replaceChildren(...(picked.length ? [el("em", W.show), ...picked.map((id) => el("b", titleOf(id))), el("small", "다시 클릭하면 해제 · 최대 2장")] : []));
     showing.hidden = !picked.length;
     log.scrollTop = log.scrollHeight; // 내밀 것을 고르면 말 칸이 줄어든다. 마지막 줄이 가리지 않게 끝으로 내린다
-    input.placeholder = picked.length ? W.ask : "무엇을 물을까 (Enter로 묻는다)";
-    sendBtn.textContent = picked.length ? W.show : "묻는다";
+    input.placeholder = picked.length ? W.ask : "질문을 입력하세요 (Enter로 전송)";
+    sendBtn.textContent = picked.length ? W.show : "질문";
   }
   function drawMode() {
-    mode.textContent = llm.online ? "" : "AI 없이 · 물은 말과 내민 카드에 따라 답한다";
+    mode.textContent = llm.online ? "" : "오프라인(규칙 모드) · 질문과 제시한 단서에 따라 응답합니다";
   }
 
   // 한 번의 답을 문장 단위로 그린다. 문장을 누르면 밑줄이 그어지고 수첩에 적힌다.
@@ -124,7 +119,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     if (gives.length) {
       onGain({ evidence: gives });
       drawTray();
-    } else hud.toast("밑줄을 그었다. 수첩에 적혔다.", "note", 2200);
+    } else hud.toast("밑줄을 그어 수첩에 기록했습니다.", "note", 2200);
   }
 
   async function reply(text, shown) {
@@ -155,7 +150,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     sendBtn.disabled = true;
     const shown = [...picked];
     const names = shown.map(titleOf);
-    const q = text || `(${names.join(", ")}${eul(names.at(-1))} ${W.show})`;
+    const q = text || `(${names.join(", ")} ${W.show})`;
     input.value = "";
     picked = [];
     drawTray();
@@ -195,7 +190,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
       }
     } else if (giveable(entry).some((id) => !(id in st.evidence)) && !st.flags.hint_underline) {
       st.flags.hint_underline = true;
-      hud.toast("받아 적을 말이 있다면, 그 문장을 눌러 밑줄을 긋는다.", "note", 5200);
+      hud.toast("기록할 말이 있다면 해당 문장을 클릭해 밑줄을 그으세요.", "note", 5200);
     }
     onGain({});
     busy = false;

@@ -39,13 +39,13 @@ export function openLedger({ root, def, st, id, save = () => {}, spent = 0 }) {
     const v = ledgerView(def, st, id);
     // 거르는 열쇠: 가진 카드의 시각, 하루의 시간대
     put(keysEl,
-      v.keys.length ? el("div.l-keyrow", el("em", "카드의 시각으로 거른다"),
+      v.keys.length ? el("div.l-keyrow", el("em", "카드 시각으로 필터링"),
         v.keys.map((k) => el(`button.l-key${k.on ? ".on" : ""}`, { onclick: () => act(() => ledgerCardFilter(def, st, id, k.card)) }, el("i", k.card), k.title.replace(/^.*: /, ""), el("small", `${dayOf(k.at)} ${hhmm(k.at)}`)))) : null,
       L.bands ? el("div.l-keyrow", el("em", "시간대"),
         L.bands.map((b) => el(`button.l-band${v.filters.some((f) => f.op === "band" && f.from === b.from) ? ".on" : ""}`, { onclick: () => act(() => ledgerFilter(def, st, id, { op: "band", ...b })) }, b.label))) : null,
-      !v.keys.length && !L.bands ? el("div.l-keyrow", el("em", "정렬"), el("span.l-dim", "칸의 이름을 누르면 그 칸의 순서로 정렬한다. 한 번 더 누르면 거꾸로.")) : null);
-    put(tagsEl, v.filters.map((f) => el("button.l-tag", { title: "누르면 뺀다", onclick: () => act(() => ledgerFilter(def, st, id, f)) }, filterLabel(L, def, f), el("i", "×"))),
-      v.filters.length ? el("button.l-clear", { onclick: () => act(() => ledgerFilter(def, st, id, null)) }, "조건 모두 풀기") : null);
+      !v.keys.length && !L.bands ? el("div.l-keyrow", el("em", "정렬"), el("span.l-dim", "열 제목을 클릭하면 해당 항목 순으로 정렬됩니다. 다시 클릭하면 역순으로 정렬됩니다.")) : null);
+    put(tagsEl, v.filters.map((f) => el("button.l-tag", { title: "클릭하여 해제", onclick: () => act(() => ledgerFilter(def, st, id, f)) }, filterLabel(L, def, f), el("i", "×"))),
+      v.filters.length ? el("button.l-clear", { onclick: () => act(() => ledgerFilter(def, st, id, null)) }, "필터 초기화") : null);
 
     const arrow = (c) => (v.sort?.col === c.id ? (v.sort.dir === 1 ? " ▲" : " ▼") : "");
     put(table,
@@ -56,25 +56,25 @@ export function openLedger({ root, def, st, id, save = () => {}, spent = 0 }) {
           v.columns.map((c) => {
             const picked = v.filters.some((f) => f.op === "is" && f.col === c.id && f.value === row[c.id]);
             return el(`td.t-${c.type}`, el("span", cellText(c, row)),
-              c.pick && row[c.id] ? el(`button.l-funnel${picked ? ".on" : ""}`, { title: picked ? "이 값으로 거르는 것을 푼다" : "이 값만 남긴다", onclick: (e) => (e.stopPropagation(), act(() => ledgerFilter(def, st, id, { col: c.id, op: "is", value: row[c.id] }))) }, "⌕") : null);
+              c.pick && row[c.id] ? el(`button.l-funnel${picked ? ".on" : ""}`, { title: picked ? "이 필터 해제" : "이 값으로 필터링", onclick: (e) => (e.stopPropagation(), act(() => ledgerFilter(def, st, id, { col: c.id, op: "is", value: row[c.id] }))) }, "⌕") : null);
           }));
         return tr;
       }),
-      v.rows.length ? null : el("tr.l-empty", el("td", { colspan: String(v.columns.length + 1) }, "이 조건에 맞는 줄이 없다."))));
+      v.rows.length ? null : el("tr.l-empty", el("td", { colspan: String(v.columns.length + 1) }, "조건에 맞는 항목이 없습니다."))));
     put(foot,
-      el("span", `${v.total}줄 가운데 ${v.shown}줄`, v.marks.length ? el("b", ` · 짚은 줄 ${v.marks.length}`) : null),
-      v.memo ? el("button.l-submit", { disabled: !v.marks.length && !v.noted ? true : null, onclick: () => submit() }, v.marks.length || !v.noted ? "짚은 줄을 수첩에 적어 둔다" : "적어 둔 것을 지운다")
-        : v.done ? el("span.l-done", "카드로 만들었다") : el("button.l-submit", { disabled: !v.marks.length || null, onclick: () => submit() }, "짚은 줄을 오려 둔다"));
+      el("span", `전체 ${v.total}줄 중 ${v.shown}줄`, v.marks.length ? el("b", ` · 선택 ${v.marks.length}줄`) : null),
+      v.memo ? el("button.l-submit", { disabled: !v.marks.length && !v.noted ? true : null, onclick: () => submit() }, v.marks.length || !v.noted ? "선택한 줄 수첩에 저장" : "저장된 메모 삭제")
+        : v.done ? el("span.l-done", "카드로 저장됨") : el("button.l-submit", { disabled: !v.marks.length || null, onclick: () => submit() }, "선택한 줄 스크랩"));
     const hidden = v.marks.filter((m) => !v.rows.some((x) => x.row.id === m));
     put(noteEl,
-      el("h5", v.memo ? "이 자료" : "찾을 것"), el("p.l-ask", L.prompt),
-      el("h5", "짚은 줄"),
+      el("h5", v.memo ? "자료 안내" : "찾을 것"), el("p.l-ask", L.prompt),
+      el("h5", "선택한 줄"),
       v.marks.length ? el("ul.l-marks", v.marks.map((m) => {
         const row = L.rows.find((x) => x.id === m);
-        return el("li", { onclick: () => mark(m), title: "누르면 지운다" }, L.columns.slice(0, 3).map((c) => cellText(c, row)).filter(Boolean).join(" · "));
-      })) : el("p.l-dim", "줄을 누르면 붉은 색연필로 짚는다. 다시 누르면 지운다."),
-      hidden.length ? el("p.l-dim", `짚은 줄 가운데 ${hidden.length}줄은 지금 걸러져 보이지 않는다.`) : null,
-      v.memo ? (v.noted ? [el("h5", "수첩에 적어 둔 것"), el("p.l-ask", v.noted)] : null) : el("p.l-dim.l-rule", "틀려도 시간은 들지 않는다. 까닭만 듣는다."));
+        return el("li", { onclick: () => mark(m), title: "클릭하여 해제" }, L.columns.slice(0, 3).map((c) => cellText(c, row)).filter(Boolean).join(" · "));
+      })) : el("p.l-dim", "행을 클릭하면 붉은 색연필로 표시됩니다. 다시 클릭하면 해제됩니다."),
+      hidden.length ? el("p.l-dim", `선택한 줄 중 ${hidden.length}줄은 현재 필터 때문에 숨겨져 있습니다.`) : null,
+      v.memo ? (v.noted ? [el("h5", "수첩에 저장된 메모"), el("p.l-ask", v.noted)] : null) : el("p.l-dim.l-rule", "틀려도 시간은 줄어들지 않습니다."));
     F.clock();
   }
   function act(fn, sound = "type") {

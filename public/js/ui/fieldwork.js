@@ -28,7 +28,7 @@ const siteUrl = (c, restart) => `/site.html?case=${encodeURIComponent(c.id)}${re
 
 function tipOf(feat) {
   const n = caseCounts()[feat.key] || 0;
-  const line = hasNationMap(feat.key) ? (n ? `사건 ${n}건 · 눌러서 지도를 연다` : "들어온 사건 없음 · 눌러서 지도를 연다") : "아직 이 나라의 지도가 없다";
+  const line = hasNationMap(feat.key) ? (n ? `사건 ${n}건 · 클릭하여 지도 열기` : "접수된 사건 없음 · 클릭하여 지도 열기") : "아직 이 나라의 지도가 없습니다";
   return `<b>${escapeHtml(feat.c.ko)}</b><span>${line}</span>`;
 }
 function syncWorld() {
@@ -39,7 +39,7 @@ export async function enterNation(id, focus) {
   if (!G || !fieldMode() || opening || nationOpen()) return;
   if (!hasNationMap(id)) {
     sfx("tick");
-    return toast(`${COUNTRIES[id]?.ko || "이 나라"}의 지도는 아직 없다. 지금은 대한민국과 일본만 펼 수 있다.`, "info", 3600);
+    return toast(`${COUNTRIES[id]?.ko || "이 나라"}의 지도는 아직 준비되지 않았습니다. 현재는 대한민국과 일본 지도만 열 수 있습니다.`, "info", 3600);
   }
   opening = true;
   try {
@@ -59,11 +59,11 @@ export async function enterNation(id, focus) {
       },
       // 다시 시작할 때와, 떠난 적이 없는데 이 컴퓨터에 취재 기록이 남아 있을 때는 먼저 묻는다. 돌려주는 값: false(그만둔다) | { restart }
       beforeDepart: async (c, { restart }) => {
-        if (restart) return (await confirmDialog("지금까지의 취재 기록을 지우고 처음부터 다시 합니까?", { title: "처음부터 다시", danger: true, yes: "처음부터 다시" })) ? { restart: true } : false;
+        if (restart) return (await confirmDialog("지금까지의 취재 기록을 지우고 처음부터 다시 시작할까요?", { title: "처음부터 다시 시작", danger: true, yes: "처음부터 다시 시작" })) ? { restart: true } : false;
         if (c.status.started) return { restart: false };
         const old = loadSaved(c.id);
         if (!old?.at) return { restart: true };
-        const wipe = await confirmDialog(`이 컴퓨터에 이 사건을 취재하던 기록이 남아 있다 (${fmtClock(old.minute)}). 지우고 처음부터 합니까?`, { title: "남아 있는 취재 기록", danger: true, yes: "지우고 처음부터 한다", no: "이어서 한다" });
+        const wipe = await confirmDialog(`이 기기에 취재하던 기록이 남아 있습니다 (${fmtClock(old.minute)}). 지우고 처음부터 다시 시작할까요?`, { title: "남아 있는 취재 기록", danger: true, yes: "지우고 새로 시작", no: "이어하기" });
         return wipe ? { restart: true } : { restart: false, status: await readStatus(c, old) };
       },
       onDepart: (c, { restart }) => {
@@ -85,7 +85,7 @@ export async function enterNation(id, focus) {
     }
   } catch (e) {
     console.error("[nation]", e);
-    toast("국가 지도를 펴지 못했다.", "bad");
+    toast("국가 지도를 열지 못했습니다.", "bad");
   } finally {
     opening = false;
   }
@@ -135,7 +135,7 @@ export function startFieldwork(isNew) {
   syncWorld();
   setFieldStep("world");
   const first = casesIn(HOME_BASE.country)[0];
-  if (isNew && first) caption(`${first.eyebrow} ${first.title}`, first.when, "세계지도에서 대한민국을 누른다");
+  if (isNew && first) caption(`${first.eyebrow} ${first.title}`, first.when, "세계지도에서 대한민국을 클릭하세요");
   // 이미 현장에 다녀온 저장이면 그 사건의 개요까지 바로 편다: 한 번만 누르면 현장으로 돌아간다
   else if (G.campaign.flags.departed && first) setTimeout(() => enterNation(first.country, first.id), 700);
 }

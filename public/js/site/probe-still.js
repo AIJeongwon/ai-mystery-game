@@ -320,12 +320,12 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     el("span.g-osd.tl", `CAM ${cam || "--"}  ${dayOf(S.at)} ${hhmm(S.at)}:${sec}  NIGHT`), el("span.g-osd.tr", "■ 정지"), lens);
   const cap = el("div.g-cap");
   const left = el("div.g-left", el("h5.g-h", "정지 화면"),
-    el("div.g-mon", screen, el("div.g-mon-foot", el("span", el("i.g-lamp"), "녹화 정지 화면"), el("span", "확대해 보기 — 화면에 마우스를 올린다 · 눌러서 짚는다"))), cap);
+    el("div.g-mon", screen, el("div.g-mon-foot", el("span", el("i.g-lamp"), "녹화 정지 화면"), el("span", "확대 보기 — 마우스를 올려 확대 · 클릭하여 선택"))), cap);
 
   // ── 오른쪽: 받아 둔 문제지 ──
   const card = def.evidence?.[S.sheet.card];
   const pen = el("div.g-pen", el("i.g-pen-cap"), el("span", "컴퓨터용 사인펜"), el("i.g-pen-tip"));
-  const tray = el("div.g-tray", { onclick: () => placed != null && !view().done && place(null) }, el("small", M ? "컴퓨터용 사인펜 — 끌어다 놓을 수 있다. 줄을 눌러도 된다." : "컴퓨터용 사인펜 — 끌어다 줄 위에 놓는다. 줄을 눌러도 된다."));
+  const tray = el("div.g-tray", { onclick: () => placed != null && !view().done && place(null) }, el("small", M ? "컴퓨터용 사인펜 — 드래그하거나 원하는 줄을 클릭해 올려놓을 수 있습니다." : "컴퓨터용 사인펜 — 드래그하거나 줄을 클릭해 올려놓으세요."));
   const paper = el("div.g-paper");
   const head = el("div.g-head", el("i", "사진"), el("span", card?.text || "받아 둔 문제지의 사진"));
   const sheet = el("div.g-sheet");
@@ -377,10 +377,10 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     put(noteEl, el("h5", "찾을 것"), el("p.l-ask", ask), el("p.l-dim.l-rule", "틀려도 시간은 들지 않는다. 까닭만 듣는다."));
     const on = v.lines.find((l) => l.id === placed);
     put(actEl, v.done
-      ? [el("span.l-done", "카드로 만들었다"), el("p.g-state", el("b", on?.text || ""), "사인펜이 이 줄을 덮고 있었다.")]
-      : [el("button.l-submit.g-submit", { disabled: !(live && on) || null, onclick: () => cover() }, "이 줄이 가려졌다"),
-        el("p.g-state", !found ? "먼저 정지 화면에서 문제지 위에 놓인 것을 찾는다." : !v.sheet ? "맞춰 볼 문제지가 없다."
-          : on ? [el("b", on.text), "펜을 이 줄 위에 놓았다. 다른 줄로 옮겨도 된다."] : "사인펜을 끌어다 줄 위에 놓는다.")]);
+      ? [el("span.l-done", "카드로 저장됨"), el("p.g-state", el("b", on?.text || ""), " 사인펜이 이 줄을 덮고 있었습니다.")]
+      : [el("button.l-submit.g-submit", { disabled: !(live && on) || null, onclick: () => cover() }, "이 줄이 가려졌습니다"),
+        el("p.g-state", !found ? "먼저 정지 화면에서 문제지 위에 놓인 물건을 찾으세요." : !v.sheet ? "대조할 문제지가 없습니다."
+          : on ? [el("b", on.text), " 펜을 이 줄 위에 올려놓았습니다. 다른 줄로 옮길 수 있습니다."] : "사인펜을 드래그해 줄 위에 올려놓으세요.")]);
     F.setPrompt(ask);
     F.clock();
   }
@@ -392,7 +392,7 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     ring = z ? el("div.g-ring", { style: { left: pct(z.x), top: pct(z.y), width: pct(z.w), height: pct(z.h), rotate: `${z.rot || 0}deg` } },
       pencilRing(Math.round(z.w * SW) + 30, Math.round(z.h * SH) + 22, `still:${id}:${z.id}`)) : null;
     if (ring) screen.insertBefore(ring, lens);
-    put(cap, seen ? el("p.g-cap-found", seen.text) : el("p.g-cap-idle", "화면에 마우스를 올리면 그 자리가 커져 보인다. 누르면 거기 있는 것을 본다."));
+    put(cap, seen ? el("p.g-cap-found", seen.text) : el("p.g-cap-idle", "화면에 마우스를 올리면 해당 부분이 확대됩니다. 클릭하면 상세 내용을 확인할 수 있습니다."));
     rightHead.hidden = sheet.hidden = !v.sheet;
     sheet.className = `g-sheet${v.sheet ? " live" : " none"}`;
     if (!v.sheet) {
@@ -408,8 +408,8 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
       (rows.find((x) => x.dataset.line === placed) || tray).append(pen);
     }
     const on = v.lines.find((l) => l.id === placed);
-    put(noteEl, el("h5", "이 자료"), el("p.l-ask", S.prompt));
-    put(actEl, !v.sheet ? null : el("p.g-state", on ? [el("b", on.text), "펜을 이 줄 위에 놓아 보았다. 수첩에 적혔다. 다른 줄로 옮기거나 치워도 된다."] : "사인펜은 끌어다 놓을 수 있다."));
+    put(noteEl, el("h5", "자료 안내"), el("p.l-ask", S.prompt));
+    put(actEl, !v.sheet ? null : el("p.g-state", on ? [el("b", on.text), " 펜을 이 줄 위에 올려놓았습니다. 수첩에 기록되었으며, 다른 줄로 옮기거나 치울 수 있습니다."] : "사인펜을 드래그하거나 줄을 클릭해 올려놓을 수 있습니다."));
     F.setPrompt(S.prompt);
     F.clock();
   }

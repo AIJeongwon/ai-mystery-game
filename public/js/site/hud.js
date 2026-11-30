@@ -39,7 +39,7 @@ export function makeHud(root) {
   const clock = el("div.s-clock");
   const question = el("div.s-question");
   const dot = el("div.s-dot");
-  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "마우스로 둘러본다", el("kbd", "W A S D"), "걷는다"), el("span.held", el("kbd", "W A S D"), "걷는다", el("kbd", "Esc"), "마우스 커서를 꺼낸다"));
+  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "시점 이동", el("kbd", "W A S D"), "걷기"), el("span.held", el("kbd", "W A S D"), "걷기", el("kbd", "Esc"), "마우스 커서 표시"));
   const prompt = el("div.s-prompt.off");
   const caption = el("div.s-caption.off");
   const toasts = el("div.s-toasts");
@@ -91,7 +91,7 @@ export function makeHud(root) {
     prompt.dataset.k = key;
     prompt.replaceChildren(...(parts || []));
   };
-  hud.promptParts = (key, verb, label, extra) => [el("kbd", key), el("b", verb), el("span", label), extra ? el("em", extra) : null].filter(Boolean);
+  hud.promptParts = (key, verb, label, extra) => [el("kbd", key), el("span", label), el("b", verb), extra ? el("em", extra) : null].filter(Boolean);
   hud.setDot = (mode) => (dot.dataset.mode = mode || "");
 
   // ── 살펴보기 문장: 한 줄씩, 누르면 다음 ──
@@ -133,7 +133,7 @@ export function makeHud(root) {
     const t = el(`div.s-toast.evidence${note ? ".note" : ""}`,
       photo ? el("img", { src: photo, alt: "" }) : null,
       el("span.s-ev-no", id),
-      el("div", el("b", ev.title), el("small", note ? "추론 · 증거판에 쪽지가 붙었다" : hud.plain ? `${ev.kind} · 수첩에 적었다` : `${ev.kind} · 수첩에 적고 판에 꽂았다`)));
+      el("div", el("b", ev.title), el("small", note ? "추론 · 증거판에 쪽지를 붙였습니다" : hud.plain ? `${ev.kind} · 수첩에 기록됨` : `${ev.kind} · 수첩과 증거판에 기록됨`)));
     toasts.append(t);
     setTimeout(() => {
       const to = belt.querySelector('[data-k="board"]')?.getBoundingClientRect(), from = t.getBoundingClientRect();
@@ -164,7 +164,7 @@ export function makeHud(root) {
       p.style.animationDelay = `${1.7 + i * 1.2}s`;
       return p;
     }));
-    const more = lines.length ? el("em.s-cine-more", "아무 키나 누르면 넘어간다") : "";
+    const more = lines.length ? el("em.s-cine-more", "아무 키나 누르면 넘어갑니다") : "";
     const cine = el("div.s-cine", el("div.s-cine-bar.top"), el("div.s-cine-bar.bot"), el("div.s-cine-card", el("small", region), el("b", title), el("i", clock), text, more));
     layer.append(cine);
     layer.classList.add("cine");
@@ -199,7 +199,7 @@ export function makeHud(root) {
     const link = (k, key, title, n, nudge) => el(`div.s-belt-item.dim.link${nudge ? ".nudge" : ""}`, { "data-k": k, onclick: () => hud.onBelt?.(k) }, el("kbd", key), title, n ? el("span.s-badge", String(n)) : null);
     belt.replaceChildren(...[
       ...items.map((it) => el(`div.s-belt-item${active === it.tool ? ".on" : ""}`, it.key ? el("kbd", it.key) : null, it.title)),
-      holding ? el("div.s-belt-item.holding", `들고 있다: ${holding}`) : null,
+      holding ? el("div.s-belt-item.holding", `사용 중: ${holding}`) : null,
       marks.bag === false ? null : el("div.s-belt-item.dim", el("kbd", "I"), "소지품"),
       ...(marks.extra || []).map((x) => link(x.k, x.key, x.title, 0, false)),
       link("book", "Tab", "수첩", marks.book, false),
@@ -212,8 +212,8 @@ export function makeHud(root) {
     if (tool.dataset.k !== (kind || "")) {
       tool.dataset.k = kind || "";
       tool.className = `s-tool ${kind || "off"}`;
-      if (kind === "phone") tool.replaceChildren(el("div.s-phone-cam"), el("div.s-phone-bar", el("i"), "카메라 · 화면 가운데를 맞춘다"), el("div.s-phone-ring"));
-      else if (kind === "lens") tool.replaceChildren(el("div.s-lens", el("div.s-lens-view"), el("div.s-lens-ring"), el("small", "견본 렌즈 · NIR")), el("div.s-phone-bar", el("i"), "렌즈 너머 · 화면 가운데를 맞춘다"));
+      if (kind === "phone") tool.replaceChildren(el("div.s-phone-cam"), el("div.s-phone-bar", el("i"), "카메라 · 대상을 화면 가운데에 맞추세요"), el("div.s-phone-ring"));
+      else if (kind === "lens") tool.replaceChildren(el("div.s-lens", el("div.s-lens-view"), el("div.s-lens-ring"), el("small", "견본 렌즈 · NIR")), el("div.s-phone-bar", el("i"), "견본 렌즈 · 대상을 화면 가운데에 맞추세요"));
       else if (kind === "pen") tool.replaceChildren(el("div.s-pen", el("div.s-pen-lens", el("div.s-pen-digit")), el("small", "왼쪽 알 너머로 본 펜 · 뚜껑을 위로")));
       else tool.replaceChildren();
     }

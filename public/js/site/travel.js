@@ -147,11 +147,11 @@ export function openTravel({ root, def, st }) {
 
   const info = el("div.tv-info");
   const say = (p) => {
-    if (!p) return info.replaceChildren(el("span.tv-dim", places.length > 1 ? "갈 곳을 고른다." : "아직 갈 곳을 모른다. 먼저 이곳에서 알아볼 것이 있다."));
-    if (p.here) return info.replaceChildren(el("b", p.name), el("span", " · 지금 여기 있다."));
+    if (!p) return info.replaceChildren(el("span.tv-dim", places.length > 1 ? "이동할 장소를 선택하세요." : "아직 이동할 수 있는 장소가 없습니다. 먼저 이곳을 조사하세요."));
+    if (p.here) return info.replaceChildren(el("b", p.name), el("span", " · 현재 위치"));
     const arrive = st.minute + p.minutes;
     const late = deadline && arrive >= deadline.at;
-    info.replaceChildren(...[el("b", p.name), el("span", ` · ${p.sub || ""}`), el("span.tv-time", `${span(p.minutes)} 걸린다 → ${fmtClock(arrive)}`), late && el("span.tv-late", "늦는다")].filter(Boolean));
+    info.replaceChildren(...[el("b", p.name), el("span", ` · ${p.sub || ""}`), el("span.tv-time", `${span(p.minutes)} 소요 → ${fmtClock(arrive)} 도착`), late && el("span.tv-late", "지각")].filter(Boolean));
   };
 
   const entries = places.map((p, i) => {
@@ -199,12 +199,12 @@ export function openTravel({ root, def, st }) {
 
   const clockEl = el("span.tv-clock", fmtClock(st.minute));
   const sheet = el("div.tv-sheet",
-    el("div.tv-head", el("h2", "어디로 가나"), clockEl),
+    el("div.tv-head", el("h2", "이동할 장소"), clockEl),
     art,
     el("div.tv-foot", info,
       // 본 게임의 지도로 나간다 (세계지도 → 국가 지도 → 사건 → 현장의 거꾸로). 현장의 진행은 저장돼 있다.
-      el("a.tv-out", { href: "/?resume", title: "취재를 잠시 멈추고 세계지도로 나간다. 지금까지 한 것은 저장돼 있다." }, "세계지도로 나간다"),
-      el("button.tv-stay", { type: "button", onclick: () => close(null) }, here ? `${here.name}에 남는다` : "닫는다", el("kbd", "Esc"))),
+      el("a.tv-out", { href: "/?resume", title: "취재를 잠시 멈추고 세계지도로 나갑니다. 지금까지의 진행은 저장되어 있습니다." }, "세계지도로 나가기"),
+      el("button.tv-stay", { type: "button", onclick: () => close(null) }, here ? `${here.name}에 남기` : "닫기", el("kbd", "Esc"))),
   );
   const layer = el("div.tv-layer", { role: "dialog", "aria-label": "약도" }, sheet);
 

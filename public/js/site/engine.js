@@ -382,7 +382,7 @@ export async function createSite(root, def, opts = {}) {
     }
     spots.push({ ...s, pos });
   }
-  for (const npc of npcs) spots.push({ id: `talk_${npc.def.id}`, kind: "npc", npc, showIf: npc.def.when || null, label: npc.def.name, verb: "말을 건다", minutes: 0, pos: npc.headPos().clone().setY(npc.def.height * 0.86), radius: 3.2, reach: 2.0 });
+  for (const npc of npcs) spots.push({ id: `talk_${npc.def.id}`, kind: "npc", npc, showIf: npc.def.when || null, label: npc.def.name, verb: "대화하기", minutes: 0, pos: npc.headPos().clone().setY(npc.def.height * 0.86), radius: 3.2, reach: 2.0 });
   // 같은 자리에 겹친 조사점은 표시를 하나만 쓴다
   const markerAt = new Map();
   for (const s of spots) {
@@ -556,7 +556,7 @@ export async function createSite(root, def, opts = {}) {
     for (const c of open) {
       if (contactSeen.has(c.npc)) continue;
       contactSeen.add(c.npc);
-      hud.toast(`연락처에 ${c.who.name}의 번호를 적었다. (C)`, "note", 5200);
+      hud.toast(`연락처에 ${c.who.name}의 번호가 추가되었습니다. (C)`, "note", 5200);
     }
   }
   // 지금 화면을 사진으로 남긴다. 말(진술)과 추론은 찍을 것이 없다.
@@ -776,7 +776,7 @@ export async function createSite(root, def, opts = {}) {
     const K = spot.pick;
     handsFree++;
     syncLock();
-    const o = await choose(root, { prompt: K.prompt, options: [...K.options, { id: null, label: "그만둔다", sub: "" }] });
+    const o = await choose(root, { prompt: K.prompt, options: [...K.options, { id: null, label: "취소", sub: "" }] });
     handsFree--;
     syncLock();
     if (!o.id) return;
@@ -981,7 +981,7 @@ export async function createSite(root, def, opts = {}) {
     syncLock();
     const back = mode, before = st.minute;
     try {
-      const pick = await choose(root, { prompt: "누구에게 전화할까", options: [...list.map((c) => ({ id: c.who.id, label: c.who.name, sub: c.who.role })), { id: null, label: "그만둔다", sub: "" }] });
+      const pick = await choose(root, { prompt: "전화할 상대 선택", options: [...list.map((c) => ({ id: c.who.id, label: c.who.name, sub: c.who.role })), { id: null, label: "취소", sub: "" }] });
       const who = list.find((c) => c.who.id === pick.id)?.who;
       if (who) {
         setMode("talk");
@@ -1136,7 +1136,7 @@ export async function createSite(root, def, opts = {}) {
     hud.setTool(tool, tool === "pen" ? { digit: "E" } : {});
     if (tool === "lens" && !st.flags.hint_lens) {
       st.flags.hint_lens = true;
-      hud.toast("유리판 가운데의 렌즈 너머로 본다. 보려는 것을 화면 가운데에 맞춘다.", "note", 5200);
+      hud.toast("유리판 가운데의 렌즈로 볼 수 있습니다. 대상을 화면 가운데에 맞추세요.", "note", 5200);
     }
     refresh();
   }
@@ -1251,9 +1251,9 @@ export async function createSite(root, def, opts = {}) {
       focused.marker.update(0, eye.distanceTo(focused.pos), true);
       const first = !st.seen[focused.id];
       const scanHint = focused.kind === "scan" && !tool ? (focused.tool === "lens" ? (st.items.includes("lens") ? "F: 견본 렌즈" : null) : "F: 휴대폰 카메라") : null;
-      hud.setPrompt(`${focused.id}:${first}:${tool}`, hud.promptParts("E", focused.verb || "살펴본다", focused.label, scanHint || (first && focused.minutes ? `${focused.minutes}분` : null)));
-    } else if (mode === "ladder" && active) hud.setPrompt("ladder", hud.promptParts("Esc", "내려온다", "사다리"));
-    else if (mode === "perch" && active) hud.setPrompt("perch", hud.promptParts("Esc", "일어선다", perch.label || "자리"));
+      hud.setPrompt(`${focused.id}:${first}:${tool}`, hud.promptParts("E", focused.verb || "살펴보기", focused.label, scanHint || (first && focused.minutes ? `${focused.minutes}분` : null)));
+    } else if (mode === "ladder" && active) hud.setPrompt("ladder", hud.promptParts("Esc", "내려오기", "사다리"));
+    else if (mode === "perch" && active) hud.setPrompt("perch", hud.promptParts("Esc", "일어서기", perch.label || "자리"));
     else hud.setPrompt("", null);
     hud.setDot(focused ? "on" : LOOK.has(mode) ? "" : "off");
   }
@@ -1299,10 +1299,10 @@ export async function createSite(root, def, opts = {}) {
     try {
       const h = hourOf(st.minute) + (st.minute % 60) / 60, sunset = L.sunset ?? 17.4;
       const toDusk = h < sunset + 0.6 ? Math.round((sunset + 0.6 - h) * 60) : 0;
-      const o = await choose(root, { prompt: "얼마나 기다릴까", options: [
+      const o = await choose(root, { prompt: "대기 시간 선택", options: [
         { id: 30, label: "30분", sub: "" }, { id: 60, label: "1시간", sub: "" },
         ...(toDusk > 60 ? [{ id: toDusk, label: "해가 질 때까지", sub: fmtClock(st.minute + toDusk) }] : []),
-        { id: null, label: "그만둔다", sub: "" }] });
+        { id: null, label: "취소", sub: "" }] });
       if (o.id) {
         spent = o.id;
         await hud.fade(true, 500);
@@ -1325,7 +1325,7 @@ export async function createSite(root, def, opts = {}) {
     handsFree++;
     syncLock();
     try {
-      const pick = await choose(root, { prompt: "무엇을 꺼내 볼까", options: [...list.map((it) => ({ id: it.inspect, label: it.title, sub: it.hint || "" })), { id: null, label: "그만둔다", sub: "" }] });
+      const pick = await choose(root, { prompt: "소지품 선택", options: [...list.map((it) => ({ id: it.inspect, label: it.title, sub: it.hint || "" })), { id: null, label: "취소", sub: "" }] });
       if (pick.id) {
         await inspect(pick.id, true);
         await runTriggers(); // 꺼내 본 것이 일을 일으킨다 (펜을 안경 너머로 본 뒤)

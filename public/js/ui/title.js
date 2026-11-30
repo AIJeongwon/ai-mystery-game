@@ -30,7 +30,7 @@ export function showTitle(startFn) {
         await checkHealth();
         if (llm.online) {
           sfx("good");
-          toast("접속 코드가 확인됐다. AI가 인물을 연기한다.", "good");
+          toast("접속 코드가 확인되었습니다. AI 인물 연기가 활성화됩니다.", "good");
         } else sfx("bad");
       };
       const btn = h("button.btn.small", { onclick: submit }, "확인");
@@ -97,14 +97,14 @@ function openNewGame(hasOld) {
       h("div.field", h("label", "당신의 이름"), name),
       h("div.field", h("label", "당신이 세운 매체의 이름"), outlet),
       h("label.row", { title: "세계 시뮬레이션과 옛 제1장으로 시작한다. 3D 사건 「부정행위」는 열리지 않는다.", style: { fontSize: "13px", color: "var(--text-2)", cursor: "pointer" } }, skip, "사건 없이 매체 경영부터 시작한다 (예전 방식)"),
-      hasOld ? h("div.red", { style: { fontSize: "12.5px" } }, "새로 시작하면 기존 저장이 덮어씌워진다.") : null),
+      hasOld ? h("div.red", { style: { fontSize: "12.5px" } }, "새로 시작하면 기존 저장 데이터가 덮어씌워집니다.") : null),
     buttons: [
       { label: "취소", ghost: true },
       {
         label: "시작", primary: true, onclick: async () => {
           const r = name.value.trim(), o = outlet.value.trim();
-          if (!r || !o) return toast("이름을 모두 적어야 한다.", "info"), false;
-          if (hasOld && !(await confirmDialog("기존 저장을 지우고 새로 시작합니까?", { danger: true, yes: "새로 시작" }))) return false;
+          if (!r || !o) return toast("이름과 매체 이름을 모두 입력해 주세요.", "info"), false;
+          if (hasOld && !(await confirmDialog("기존 저장 데이터를 지우고 새로 시작할까요?", { danger: true, yes: "새로 시작" }))) return false;
           deleteSave();
           sfx("stamp");
           onStart(newGame({ reporter: r, outlet: o, skipPrologue: skip.checked }), true);
@@ -121,12 +121,12 @@ export function openHelp() {
     title: "도움말", eyebrow: "기정사실(記定事實)", cls: "wide", holdClock: Boolean($("#screen-title").classList.contains("hidden")),
     body: h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
       sec("사건 취재", [
-        "새로 시작하면 세계지도가 열린다. 사건이 들어온 나라에는 붉은 표가 떠 있다.",
-        "나라를 누르면 그 나라의 지도(시·도 단위)가 펴진다. 세계지도에서는 조사나 인터뷰를 하지 않는다.",
-        "사건 핀을 누르면 개요가 보인다. 개요에는 누구나 아는 것만 적혀 있다.",
-        "'현장으로 간다'를 누르면 현장으로 옮겨 간다. 걸어 다니며 살펴보고, 사람과 이야기한다. 무엇을 찾아야 하는지는 게임이 알려 주지 않는다.",
-        "다 알아냈다 싶으면 추리 노트에 내 말로 써서 낸다. 한 번만 낼 수 있다.",
-        "현장의 진행은 따로 저장된다. 타이틀에서 '이어하기'를 누르면 하던 사건의 개요가 다시 열린다.",
+        "새로 시작하면 세계지도가 열립니다. 사건이 접수된 나라에는 붉은 표시가 뜹니다.",
+        "나라를 클릭하면 해당 국가의 지도(시·도 단위)가 열립니다. 세계지도에서는 조사나 인터뷰를 하지 않습니다.",
+        "사건 핀을 클릭하면 개요를 확인할 수 있습니다. 개요에는 공개된 기본 정보만 적혀 있습니다.",
+        "'현장으로 이동'을 클릭하면 3D 현장으로 이동합니다. 직접 돌아다니며 조사하고 인물과 대화하세요. 무엇을 찾아야 하는지는 게임이 알려 주지 않습니다.",
+        "조사가 끝나면 추리 노트에 직접 내용을 작성하고 근거를 첨부해 제출하세요. 제출은 1회만 가능합니다.",
+        "현장 진행 상황은 자동 저장됩니다. 타이틀에서 '이어하기'를 클릭하면 진행 중이던 사건의 개요가 다시 열립니다.",
       ]),
       sec("기자의 하루 (매체 경영으로 시작했을 때)", [
         "세계지도 위에 사건이 떠오른다. 표시를 누르면 오른쪽에 사건이 열린다.",

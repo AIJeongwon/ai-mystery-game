@@ -112,7 +112,7 @@ function rulePoint(def, st, point) {
     if (claim && rivalled(text, R.rival)) claim = 0; // 하나로 정하지 않고 다른 길도 함께 내세웠다
   }
   const support = claim ? ruleSupport(def, st, point.id) : 0; // 밝히지 못한 것은 받칠 수 없다
-  const note = !claim ? "이건 안 썼다." : claim === 1 ? "반만 썼다. 빠진 게 있어." : support === 2 ? "됐다. 붙인 것도 받친다." : support === 1 ? "쓰긴 썼다. 붙인 게 반만 받쳐." : "썼는데 받칠 게 안 붙었다.";
+  const note = !claim ? "이 항목은 언급되지 않았다." : claim === 1 ? "일부만 썼다. 빠진 내용이 있어." : support === 2 ? "됐다. 붙인 근거도 충분하다." : support === 1 ? "쓰긴 썼는데, 붙인 근거가 부족해." : "쓰긴 썼는데 뒷받침할 근거가 안 붙었다.";
   return { id: point.id, claim, support, note };
 }
 // 글에 낱말이 있어도 부정했으면 쓴 것이 아니다: "카메라는 상관없고", "펜이 (나) 줄을 가린 것도 아니다".
@@ -177,7 +177,7 @@ export function acceptVerdict(def, st, data) {
     const claim = blank ? 0 : g.claim;
     const floor = !claim || bare ? 0 : ruleSupport(def, st, p.id);
     // 바닥이 점수를 올렸으면 그 까닭을 덧붙인다 (말은 "모자라다"인데 별은 꽉 차 보이지 않게)
-    const lifted = floor > g.support ? (floor === 2 ? " …다시 맞춰 보니 붙인 카드로 받쳐진다." : " …다시 맞춰 보니 붙인 카드가 얼마쯤은 받친다.") : "";
+    const lifted = floor > g.support ? (floor === 2 ? " …다시 맞춰 보니 붙인 근거로 충분히 입증된다." : " …다시 맞춰 보니 붙인 근거로 일부 입증된다.") : "";
     points.push({ id: p.id, claim, support: !claim || bare ? 0 : Math.max(g.support, floor), note: String(g.note || "").slice(0, 400) + lifted });
   }
   // 지목했다고 한 사람은 글에 그 사람을 가리키는 말이 실제로 있어야 한다. 모델이 비슷한 이름(「온결 입시컨설팅」)을 사람(소은결)으로 읽는 일이 있다.
@@ -232,7 +232,7 @@ export function submitVerdict(def, st, graded = null, by = "rule") {
 }
 
 // 낸 뒤의 첨삭: 내 글과 붙인 근거, 그리고 밝혔어야 할 것마다 평가와 진상
-const CLAIM = ["글에 없다", "일부만 밝혔다", "밝혔다"], SUPPORT = ["근거가 없다", "근거가 모자라다", "근거가 충분하다"];
+const CLAIM = ["글에 없음", "일부 언급", "명확히 밝힘"], SUPPORT = ["근거 없음", "근거 부족", "근거 충분"];
 export function reviewView(def, st) {
   if (!st.verdict) return null;
   const E = def.report.endings[st.verdict.ending];
