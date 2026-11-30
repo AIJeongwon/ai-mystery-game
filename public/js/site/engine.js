@@ -13,6 +13,7 @@ import { openInspect } from "./inspect.js";
 import { buildProp } from "./props.js";
 import { loadNpc } from "./npc.js";
 import { openTalk } from "./talk.js";
+import { createTriggerRunner, triggerReady } from "./triggers.js";
 import { startAmbience } from "./ambience.js";
 import { openNotebook } from "./notebook.js";
 import { openBoard } from "./board.js";
@@ -813,11 +814,8 @@ export async function createSite(root, def, opts = {}) {
     if (busy || !LOOK.has(mode)) return void setTimeout(() => openWhenFree(kind, tries + 1), 200);
     openOverlay(kind);
   }
-  async function runTriggers() {
-    let leave = null, open = null;
-    for (const tr of def.triggers || []) {
-      if (st.flags[`trig_${tr.id}`] || !lockOpen(tr.when, st) || (tr.site && tr.site !== def.id)) continue;
-      st.flags[`trig_${tr.id}`] = true;
+  const runTriggers = createTriggerRunner(def, st, {
+    present: async (tr) => {
       const back = mode;
       setMode("cine");
       const target = wpos(tr.lookAt);
@@ -828,16 +826,11 @@ export async function createSite(root, def, opts = {}) {
         P.pitch = a.pitch;
       }
       if (tr.caption) await hud.caption(tr.caption);
-      apply(st, tr.effect);
       setMode(back);
-      refresh();
-      if (tr.cine) await playCine(tr.cine);
-      if (tr.goto && tr.goto.unless !== def.id) leave = tr.goto; // 일이 다른 곳에서 이어진다
-      if (tr.open) open = tr.open;
-    }
-    if (leave) return void (await depart(leave.site, leave));
-    if (open) setTimeout(() => openWhenFree(open), 60);
-  }
+    },
+    refresh, playCine, depart,
+    open: (kind) => setTimeout(() => openWhenFree(kind), 60),
+  });
 
   // ── 재현 장면 ──
   // def.cines[id]: { show, hide, hideNpcs, steps:[{ at, look, filter:"cctv"|"lens", clock, caption, blink, glint, fade:"in"|"out", card }], effect }
@@ -1599,7 +1592,7 @@ export async function createSite(root, def, opts = {}) {
   // 처음 들어선 곳에서는 현장 스케치가, 옮겨 온 곳에서는 도착한 시각이 흐른다
   // 도착 연출: 위아래로 검은 띠가 내려오고 곳과 시각이 뜬다. 화면은 좁게 잡았다가 천천히 물러나며 제자리를 찾는다.
   // 처음 들어선 곳에서는 현장 스케치까지 흐르고, 다시 온 곳에서는 짧게 지나간다. 무엇이든 누르면 걷힌다.
-  const cineDue = (def.triggers || []).some((tr) => tr.cine && tr.site === def.id && !st.flags[`trig_${tr.id}`] && lockOpen(tr.when, st)); // 들어서자마자 장면이 이어진다
+  const cineDue = (def.triggers || []).some((tr) => tr.cine && triggerReady(def, st, tr)); // 들어서자마자 장면이 이어진다
   if (cineDue) hud.setScene(true); // 장면이 밝아지기 전에 시계와 허리띠가 비치지 않게
   if (!cineDue && (arrived || (firstVisit && def.sketch))) {
     const long = Boolean(firstVisit && def.sketch), dur = long ? 6.6 : 3.6, hold = long ? 14 : 0, fov0 = camera.fov; // 글이 있으면 읽을 동안 머문다 (누르면 넘어간다)

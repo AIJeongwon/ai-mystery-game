@@ -8,6 +8,32 @@ import { siteNpcRequest, siteNpcTurn } from "../llm/tasks/site-npc.js";
 
 export const TALK_MINUTES = 4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const giveable = (npc, entry) => entry.revealed.map((id) => npc.facts.find((f) => f.id === id)?.gives).filter(Boolean);
+
+// 답변의 기록·효과·자동 증언을 모두 반영하고 저장한 뒤 화면에 대사를 출력한다.
+export function recordReply({ def, st, npc, entry, out, onGain }) {
+  const me = st.npc[npc.id], effects = [];
+  entry.a = out.speech;
+  entry.revealed = out.revealed;
+  me.turns++;
+  for (const id of out.revealed) {
+    if (me.said.includes(id)) continue;
+    me.said.push(id);
+    const effect = npc.facts.find((f) => f.id === id)?.effect;
+    if (effect) effects.push(effect);
+  }
+  me.trust = clamp(me.trust + out.trust_delta * 4, 0, 100);
+  me.log.push(entry);
+  const memo = Object.fromEntries(entry.shown.map((id) => [id, memoLines(st, id)]).filter(([, m]) => m.length));
+  me.chat.push({ role: "user", content: siteNpcTurn(def, { trust: me.trust, text: entry.q, shown: entry.shown, memo }) }, { role: "assistant", content: JSON.stringify({ speech: out.speech, revealed: out.revealed, trust_delta: out.trust_delta, end: false }) });
+  me.chat = me.chat.slice(-12);
+  if (def.report) {
+    const gives = giveable(npc, entry).filter((id) => !(id in st.evidence));
+    if (gives.length) effects.push({ evidence: gives });
+  }
+  for (const effect of effects) onGain(effect);
+  onGain({});
+}
 
 // 내민 것을 받아 보는 한 줄. 카드가 무슨 내용인지, 누구에게 내미는지와 상관없이 차례대로 돌려 쓴다.
 // 갈리는 것은 카드의 종류뿐이다: 물건과 문서는 건네거나 찍어 보내고, 받아 적은 말과 오려 둔 글은 읽어 준다.
@@ -56,7 +82,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
 
   // 내민 카드에 내가 적어 둔 메모 (통계에서 짚은 줄, 영상에서 센 것, 펜을 놓아 본 줄)
   const memoOf = (shown) => Object.fromEntries((shown || []).map((id) => [id, memoLines(st, id)]).filter(([, m]) => m.length));
-  const giveable = (entry) => entry.revealed.map((id) => npc.facts.find((f) => f.id === id)?.gives).filter(Boolean);
+  const cardsFor = (entry) => giveable(npc, entry);
 
   function drawTray() {
     const all = Object.keys(st.evidence).sort((a, b) => st.evidence[a] - st.evidence[b]);
@@ -115,7 +141,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     (entry.under ||= []).push(i);
     const text = span.dataset.text;
     st.statements.push({ id: `${npc.id}.${me.log.indexOf(entry)}.${i}`, who: npc.name, text, minute: st.minute });
-    const gives = giveable(entry).filter((id) => !(id in st.evidence));
+    const gives = cardsFor(entry).filter((id) => !(id in st.evidence));
     if (gives.length) {
       onGain({ evidence: gives });
       drawTray();
@@ -164,31 +190,13 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     pending.classList.add("wait");
     onGain({ minutes: TALK_MINUTES });
     const out = await reply(text || q, shown);
-    entry.a = out.speech;
-    entry.revealed = out.revealed;
-    me.turns++;
-    for (const id of out.revealed) {
-      if (me.said.includes(id)) continue;
-      me.said.push(id);
-      const effect = npc.facts.find((f) => f.id === id)?.effect; // 말이 일을 일으킨다 (문을 열어 주기로 한다)
-      if (effect) onGain(effect);
-    }
-    me.trust = clamp(me.trust + out.trust_delta * 4, 0, 100);
-    me.log.push(entry);
-    me.chat.push({ role: "user", content: siteNpcTurn(def, { trust: me.trust, text: text || q, shown, memo: memoOf(shown) }) }, { role: "assistant", content: JSON.stringify({ speech: out.speech, revealed: out.revealed, trust_delta: out.trust_delta, end: false }) });
-    me.chat = me.chat.slice(-12);
+    recordReply({ def, st, npc, entry, out, onGain });
     pending.parentElement.remove();
     onSpeak?.();
     const a = drawEntry(entry, true);
     await typeOut(a);
-    if (def.report) {
-      // 무엇이 받아 적을 말인지 고르게 하지 않는다. 들은 말은 들은 대로 수첩에 적힌다.
-      const gives = giveable(entry).filter((id) => !(id in st.evidence));
-      if (gives.length) {
-        onGain({ evidence: gives });
-        drawTray();
-      }
-    } else if (giveable(entry).some((id) => !(id in st.evidence)) && !st.flags.hint_underline) {
+    if (def.report) drawTray();
+    else if (cardsFor(entry).some((id) => !(id in st.evidence)) && !st.flags.hint_underline) {
       st.flags.hint_underline = true;
       hud.toast("기록할 말이 있다면 해당 문장을 클릭해 밑줄을 그으세요.", "note", 5200);
     }

@@ -725,7 +725,7 @@ const CASE = {
     { id: "lens", when: { flags: ["got_lens"] }, caption: ["손바닥만 한 유리판. 가운데에 렌즈 한 개가 끼워져 있다.", "G를 누르면 눈앞에 대고 볼 수 있다."], effect: {} },
     // 추리를 낸 뒤: 12시험실로 가서 그날의 2교시(진상)를 보고, 돌아와 첨삭을 읽는다
     { id: "reveal", when: { flags: ["verdict_in"] }, effect: {}, goto: { site: "oq_floor3", unless: "oq_floor3", card: ["「부정행위」", "목요일 2교시 · 새솔고 12시험실", "그날 있었던 일"] } },
-    { id: "replay", site: "oq_floor3", when: { flags: ["verdict_in"], notFlags: ["replay_done"] }, cine: "replay" },
+    { id: "replay", site: "oq_floor3", when: { flags: ["verdict_in"], notFlags: ["replay_done"] }, doneWhen: { flags: ["replay_done"] }, cine: "replay" },
     { id: "review", when: { flags: ["replay_done", "verdict_in"] }, effect: {}, open: "report" },
   ],
   // 진상 공개: 12시험실의 그날 2교시. 추리를 낸 뒤에만 나온다. 엔진이 차례로 보여 준다 (site/engine.js의 playCine).

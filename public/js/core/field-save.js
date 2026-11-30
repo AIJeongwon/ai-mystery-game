@@ -6,6 +6,17 @@ const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
 const finiteValues = (v) => record(v) && Object.values(v).every(Number.isFinite);
 const link = (v) => record(v) && [v.a, v.b, v.rel].every((x) => typeof x === "string");
+const optional = (v, key, valid) => !Object.hasOwn(v, key) || valid(v[key]);
+const text = (v) => typeof v === "string";
+const report = (v) => record(v)
+  && optional(v, "text", text) && optional(v, "cards", strings)
+  && optional(v, "sent", (x) => typeof x === "boolean")
+  && optional(v, "answers", (x) => record(x) && Object.values(x).every((a) => record(a) && optional(a, "text", text) && optional(a, "cards", strings)));
+const memo = (v) => record(v) && Object.values(v).every((lines) => record(lines) && Object.values(lines).every(text));
+const verdict = (v) => v === null || (record(v)
+  && Array.isArray(v.points) && v.points.every((p) => record(p) && text(p.id) && [0, 1, 2].includes(p.claim) && [0, 1, 2].includes(p.support) && text(p.note))
+  && strings(v.accused) && text(v.summary) && text(v.by) && Number.isFinite(v.minute)
+  && ["wrong", "solved", "partial", "guess", "blank"].includes(v.ending));
 const safeTree = (v) => {
   if (typeof v === "number") return Number.isFinite(v);
   if (!v || typeof v !== "object") return true;
@@ -29,6 +40,8 @@ export function validFieldSave(archive) {
     for (const k of ["board", "book", "visits", "seenAt", "hints", "rec"]) if (Object.hasOwn(st, k) && !record(st[k])) return false;
     if (Object.hasOwn(st, "runId") && (typeof st.runId !== "string" || !st.runId)) return false;
     if (Object.hasOwn(st, "nextSite") && !idOk(st.nextSite)) return false;
+    // 새 항목은 없는 예전 저장을 허용하되, 있으면 화면에서 사용하는 자료형을 검사한다.
+    if (!optional(st, "memo", memo) || !optional(st, "report", report) || !optional(st, "verdict", verdict)) return false;
     for (const npc of Object.values(st.npc)) {
       if (!record(npc) || !Number.isFinite(npc.trust) || !Number.isFinite(npc.turns) || !strings(npc.said) || !Array.isArray(npc.log)) return false;
       if (!npc.log.every((entry) => record(entry) && typeof entry.a === "string" && strings(entry.revealed))) return false;
