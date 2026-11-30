@@ -434,7 +434,7 @@ export function blinkSubmit(def, st, id) {
   const B = def.records.blinks[id], me = blinkOf(st, id), F = B.find, key = `blink:${id}`, total = B.bursts.length;
   if (F.gives in st.evidence) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
   const stamped = Object.keys(me.stamps).length;
-  if (stamped < total) return { ok: false, kind: "partial", text: `아직 세지 않은 번쩍임이 있다. ${total}번 가운데 ${stamped}번을 찍었다.` };
+  if (stamped < total) return { ok: false, kind: "partial", text: `아직 세지 않은 번쩍임이 있다. 번쩍임 ${total}개 가운데 ${stamped}개만 적었다.` };
   if (me.offset == null) return { ok: false, kind: "slide", text: "띠를 아직 정답표에 대지 않았다." };
   const here = blinkMatches(B, me.stamps, me.offset);
   const best = Math.max(...blinkSlots(def, id).map((q) => blinkMatches(B, me.stamps, q)));

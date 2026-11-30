@@ -43,9 +43,9 @@ export function openLedger({ root, def, st, id, save = () => {}, spent = 0 }) {
         v.keys.map((k) => el(`button.l-key${k.on ? ".on" : ""}`, { onclick: () => act(() => ledgerCardFilter(def, st, id, k.card)) }, el("i", k.card), k.title.replace(/^.*: /, ""), el("small", `${dayOf(k.at)} ${hhmm(k.at)}`)))) : null,
       L.bands ? el("div.l-keyrow", el("em", "시간대"),
         L.bands.map((b) => el(`button.l-band${v.filters.some((f) => f.op === "band" && f.from === b.from) ? ".on" : ""}`, { onclick: () => act(() => ledgerFilter(def, st, id, { op: "band", ...b })) }, b.label))) : null,
-      !v.keys.length && !L.bands ? el("div.l-keyrow", el("em", "줄 세우기"), el("span.l-dim", "칸의 이름을 누르면 그 칸으로 줄을 세운다. 한 번 더 누르면 거꾸로.")) : null);
+      !v.keys.length && !L.bands ? el("div.l-keyrow", el("em", "정렬"), el("span.l-dim", "칸의 이름을 누르면 그 칸의 순서로 정렬한다. 한 번 더 누르면 거꾸로.")) : null);
     put(tagsEl, v.filters.map((f) => el("button.l-tag", { title: "누르면 뺀다", onclick: () => act(() => ledgerFilter(def, st, id, f)) }, filterLabel(L, def, f), el("i", "×"))),
-      v.filters.length ? el("button.l-clear", { onclick: () => act(() => ledgerFilter(def, st, id, null)) }, "모두 지운다") : null);
+      v.filters.length ? el("button.l-clear", { onclick: () => act(() => ledgerFilter(def, st, id, null)) }, "조건 모두 풀기") : null);
 
     const arrow = (c) => (v.sort?.col === c.id ? (v.sort.dir === 1 ? " ▲" : " ▼") : "");
     put(table,

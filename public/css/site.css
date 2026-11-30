@@ -23,7 +23,7 @@ kbd { font: 600 12.5px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; b
 
 /* ── HUD ── */
 .s-hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
-.s-top { position: absolute; left: 0; top: 0; padding: 18px 90px 34px 22px; max-width: min(620px, 70vw); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); background: radial-gradient(ellipse 100% 100% at 0 0, rgba(6, 8, 12, 0.78), rgba(6, 8, 12, 0.5) 45%, transparent 72%); }
+.s-top { position: absolute; left: 0; top: 0; padding: 18px 90px 34px 22px; max-width: min(620px, 70vw); text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.95), 0 1px 10px rgba(0, 0, 0, 0.9); background: radial-gradient(ellipse 100% 100% at 0 0, rgba(6, 8, 12, 0.86), rgba(6, 8, 12, 0.62) 50%, transparent 78%); }
 .s-where { display: flex; align-items: baseline; gap: 12px; }
 .s-place { font-size: 14px; letter-spacing: 0.1em; color: var(--text-2); }
 .s-clock { font-family: var(--font-serif); font-size: 17px; font-weight: 700; color: var(--text); }
@@ -223,7 +223,13 @@ kbd { font: 600 12.5px/1 var(--font-ui); padding: 3px 6px; border-radius: 4px; b
 .s-talk-send:disabled { opacity: 0.4; }
 .s-talk-foot { display: flex; align-items: flex-start; gap: 10px; padding: 0 16px 12px 42px; min-height: 30px; }
 .s-talk-label { padding-top: 4px; font-size: 11px; letter-spacing: 0.14em; color: var(--pencil); font-weight: 700; white-space: nowrap; }
-.s-talk-tray { display: flex; flex-wrap: wrap; gap: 5px; max-height: 58px; overflow-y: auto; }
+.s-talk-pick { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.s-talk-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.s-talk-kinds[hidden] { display: none; }
+.s-talk-kind { padding: 1px 9px; background: none; border: 1px solid var(--paper-3); border-radius: 999px; font-size: 11px; color: var(--paper-ink-2); }
+.s-talk-kind i { margin-left: 5px; font-style: normal; opacity: 0.7; }
+.s-talk-kind.on { background: var(--pencil); border-color: var(--pencil); color: #fff; }
+.s-talk-tray { display: flex; flex-wrap: wrap; gap: 5px; max-height: 88px; overflow-y: auto; }
 .s-talk-tray .dim { color: var(--paper-ink-2); font-size: 12px; }
 .s-talk-chip { flex: none; display: flex; gap: 6px; align-items: center; padding: 3px 9px; background: rgba(255, 255, 255, 0.4); border: 1px solid var(--paper-3); border-radius: 2px; font-size: 12px; color: var(--paper-ink); }
 .s-talk-chip i { font-style: normal; font-weight: 700; color: var(--pencil); }

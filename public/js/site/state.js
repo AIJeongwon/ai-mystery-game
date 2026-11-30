@@ -222,6 +222,13 @@ export function heardIn(npc, ctx, speech) {
   const s = String(speech || "");
   return npc.facts.filter((f) => f.mark && !ctx.said.includes(f.id) && canSay(f, ctx) && f.mark.every((g) => g.some((w) => s.includes(w))));
 }
+// 모델이 새로 말했다고 표시했는데 말 속에 그 내용이 없는 사실이 있으면(낱말 묶음 mark로 본다), 새로 밝힌 것들을 적어 둔 말로 한다.
+// 카드는 적어 둔 말을 그대로 옮겨 적으므로, 하지 않은 말(아직 나오지 않은 이름 따위)이 카드로 먼저 적히지 않게 한다.
+export function sayAsMarked(npc, said, out) {
+  const fresh = out.revealed.filter((id) => !said.includes(id)).map((id) => npc.facts.find((f) => f.id === id)).filter(Boolean);
+  const missing = fresh.some((f) => f.mark && !f.mark.every((g) => g.some((w) => out.speech.includes(w))));
+  return missing ? { ...out, speech: fresh.map((f) => f.say || f.text).join(" ") } : out;
+}
 // 모델의 답을 검증한다. 말할 수 없는 사실을 밝혔으면 통째로 버린다.
 export function acceptNpcReply(npc, ctx, data) {
   if (!data || typeof data.speech !== "string" || !Array.isArray(data.revealed)) return null;

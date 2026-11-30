@@ -393,7 +393,7 @@ def labboard():
     # 긴 물결 (보이지 않는다)
     pts = [(80 + i * 4, 300 + math.sin(i / 16) * 46) for i in range(100)]
     d.line(pts, fill=red, width=6)
-    d.text((80, 380), "보이지 않는 긴 물결", font=hand(40), fill=red)
+    d.text((80, 380), "보이지 않는 긴 파장", font=hand(40), fill=red)
     # 렌즈
     d.arc((500, 180, 640, 440), 300, 60, fill=INK, width=8)
     d.arc((440, 180, 580, 440), 120, 240, fill=INK, width=8)
@@ -401,13 +401,57 @@ def labboard():
     # 짧은 물결 (보인다)
     pts = [(640 + i * 3, 300 + math.sin(i / 5) * 30) for i in range(100)]
     d.line(pts, fill=blue, width=6)
-    d.text((660, 380), "보이는 짧은 물결", font=hand(40), fill=blue)
+    d.text((660, 380), "보이는 짧은 파장", font=hand(40), fill=blue)
     # 눈
     d.ellipse((980, 230, 1140, 370), outline=INK, width=8)
     d.ellipse((1030, 270, 1090, 330), fill=INK)
     d.text((80, 560), "전원 없음.  금속 없음.", font=hand(50), fill=INK)
     d.line((80, 630, 620, 624), fill=red, width=5)
     return save(im, "labboard")
+
+
+def schedule():
+    """새솔고 게시판의 시설 점검 일정. 사건과 상관없는 벽의 종이다(표시도, 실마리가 되는 줄도 없다)."""
+    im, d = new(600, 800)
+    d.rectangle((0, 0, 600, 90), fill=(52, 56, 62))
+    d.text((300, 46), "시설 점검 일정 (용역)", font=f(36, True), fill=(255, 255, 255), anchor="mm")
+    d.text((36, 108), "새솔고등학교 행정실  ·  11월 둘째 주", font=f(18), fill=GREY)
+    rows = [("월", "10:00", "급수 설비 점검", "지하"), ("화", "14:00", "소방 펌프 점검", "지하"), ("수", "13:00", "시험장 책상 배치", "본관"),
+            ("목", "—", "대학수학능력시험 (점검 없음)", ""), ("금", "16:00", "방송 설비 회수", "전 층"), ("토", "10:00", "엘리베이터 정기 점검", "본관")]
+    d.line((30, 150, 570, 150), fill=INK, width=3)
+    for i, (day, t, what, where) in enumerate(rows):
+        y = 164 + i * 84
+        d.text((44, y), day, font=f(32, True), fill=INK)
+        d.text((100, y + 2), t, font=f(30, True), fill=INK)
+        d.text((220, y + 4), what, font=f(26), fill=INK)
+        d.text((500, y + 4), where, font=f(26, True), fill=GREY)
+        d.line((30, y + 66, 570, y + 66), fill=(190, 190, 186), width=1)
+    d.text((36, 690), "※ 점검 인원은 용역 업체가 정합니다.", font=f(20), fill=GREY)
+    d.text((36, 722), "※ 열쇠는 점검 뒤 행정실에 반납합니다.", font=f(20), fill=GREY)
+    d.ellipse((440, 690, 540, 790), outline=(196, 60, 50), width=5)
+    d.text((490, 740), "행정실", font=f(22, True), fill=(196, 60, 50), anchor="mm")
+    return save(im, "schedule")
+
+
+def labnote():
+    """루미온 랩 코르크판의 장비 예약표. 사건과 상관없는 벽의 종이다."""
+    im, d = new(600, 800)
+    d.rectangle((0, 0, 600, 90), fill=(22, 30, 52))
+    d.text((300, 46), "장비 사용 예약", font=f(36, True), fill=(255, 255, 255), anchor="mm")
+    d.text((36, 108), "루미온 랩  ·  11월 셋째 주", font=f(18), fill=GREY)
+    rows = [("월", "오전", "광학 테이블", "하지온"), ("화", "종일", "분광기", "공용"), ("수", "오후", "광학 테이블", "하지온"),
+            ("목", "오전", "코팅 장비 점검", "업체"), ("금", "오후", "분광기", "공용")]
+    d.line((30, 150, 570, 150), fill=INK, width=3)
+    for i, (day, t, what, who) in enumerate(rows):
+        y = 164 + i * 84
+        d.text((44, y), day, font=f(32, True), fill=INK)
+        d.text((100, y + 2), t, font=f(30, True), fill=INK)
+        d.text((220, y + 4), what, font=f(26), fill=INK)
+        d.text((460, y + 4), who, font=f(26, True), fill=GREY)
+        d.line((30, y + 66, 570, y + 66), fill=(190, 190, 186), width=1)
+    d.text((36, 620), "※ 쓰고 난 장비는 덮개를 씌워 둡니다.", font=f(20), fill=GREY)
+    d.text((36, 652), "※ 시제품은 보관함에 넣고 대장에 적습니다.", font=f(20), fill=GREY)
+    return save(im, "labnote")
 
 
 def loss():
@@ -462,7 +506,7 @@ def onsae():
 
 if __name__ == "__main__":
     made = [laptop(), tv(), plan(), news(), seven(), calendar(), printout(), cctv_grid(), cctv_room(), cctv_list(), memo(), notice(), keynote(), seatchart(), blackboard(), sheet(), omr(),
-            score(), checkup(), lenslabel(), envelope(), labboard(), loss(), tray(), lumion(), onsae(),
+            score(), checkup(), lenslabel(), envelope(), labboard(), schedule(), labnote(), loss(), tray(), lumion(), onsae(),
             plate("sign12", "12시험실", 600, 210, (250, 250, 246), INK, 96, border=NAVY),
             plate("examsign", "시험 중", 600, 300, (252, 252, 250), RED, 130, sub="관계자 외 출입 금지"),
             plate("lockertag", "시험 중 개방 금지", 400, 110, (248, 226, 110), INK, 38),

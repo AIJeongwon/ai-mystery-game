@@ -37,7 +37,7 @@ export function showTitle(startFn) {
       input.addEventListener("keydown", (e) => e.key === "Enter" && submit());
       return mount(status, h("div.code-box", h("div.code-row", h("span.llm-dot"), input, btn), h("div.code-note", llmReasonText())));
     }
-    mount(status, h("span.llm-dot"), llm.remote ? llmReasonText() : "LLM 미연결 — 규칙 기반 모드로 실행됩니다 (.env의 API 키 확인)");
+    mount(status, h("span.llm-dot"), llm.remote ? llmReasonText() : "AI에 연결되지 않았습니다. AI 없이 정해진 규칙대로 진행합니다.");
   };
   syncLlm();
   if (!statusBound) {
@@ -131,7 +131,7 @@ export function openHelp() {
       sec("기자의 하루 (매체 경영으로 시작했을 때)", [
         "세계지도 위에 사건이 떠오른다. 표시를 누르면 오른쪽에 사건이 열린다.",
         "자료 조사 → 현장 취재 → 인터뷰 → 심층 추적 순으로 사실을 모아 「취재 수첩」을 채운다.",
-        "인터뷰 상대는 AI가 연기한다. 질문을 직접 입력하라. 공감·근거·익명 약속은 입을 열게 하고, 넘겨짚기는 닫게 한다.",
+        "인터뷰 상대는 AI가 연기한다. 질문은 직접 입력한다. 공감·근거·익명 약속은 입을 열게 하고, 넘겨짚기는 닫게 한다.",
         "'전언'은 한 사람에게만 들은 미확인 사실이다. 두 사람에게 듣거나 문서로 확인하면 '확인'이 된다. 거짓 소문도 섞여 있다.",
         "기사는 직접 쓴다. 깊은 사실을, 남보다 먼저, 정확하게 쓸수록 많이 읽히고 신뢰가 오른다.",
       ]),

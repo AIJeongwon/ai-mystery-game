@@ -39,7 +39,7 @@ export function makeHud(root) {
   const clock = el("div.s-clock");
   const question = el("div.s-question");
   const dot = el("div.s-dot");
-  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "마우스로 둘러본다", el("kbd", "W A S D"), "걷는다"), el("span.held", el("kbd", "W A S D"), "걷는다", el("kbd", "Esc"), "마우스를 놓는다"));
+  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "마우스로 둘러본다", el("kbd", "W A S D"), "걷는다"), el("span.held", el("kbd", "W A S D"), "걷는다", el("kbd", "Esc"), "마우스 커서를 꺼낸다"));
   const prompt = el("div.s-prompt.off");
   const caption = el("div.s-caption.off");
   const toasts = el("div.s-toasts");
@@ -259,11 +259,25 @@ export function makeHud(root) {
 // 고르기: 둘 가운데 하나. 돌려주는 값은 고른 option.
 export function choose(root, { prompt, options }) {
   return new Promise((resolve) => {
+    // 그만두는 선택지(id가 없는 것)가 있으면 Esc가 그것을 고른다. 엔진의 Esc 처리(든 도구를 내린다)보다 먼저 받는다.
+    const cancel = options.find((o) => o.id == null);
+    const pick = (o) => {
+      window.removeEventListener("keydown", onKey, true);
+      box.remove();
+      resolve(o);
+    };
+    const onKey = (e) => {
+      if (e.code !== "Escape" || !cancel) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pick(cancel);
+    };
     const box = el("div.s-choice",
       el("div.s-choice-card",
         el("h3", prompt),
-        options.map((o) => el("button.s-choice-opt", { onclick: () => { box.remove(); resolve(o); } }, el("b", o.label), el("span", o.sub || ""))),
+        options.map((o) => el("button.s-choice-opt", { onclick: () => pick(o) }, el("b", o.label), el("span", o.sub || (o === cancel ? "Esc" : "")))),
       ));
     root.append(box);
+    window.addEventListener("keydown", onKey, true);
   });
 }

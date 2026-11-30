@@ -251,7 +251,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
   // ── 조작 ──
   function pageKeys() {
     const rows = def.keys || [["W A S D", "걷는다 (Shift: 빠르게)"], ["마우스", "둘러본다 (화면을 한 번 누르면 마우스가 화면에 잡힌다)"], ["E · 누르기", "눈길이 닿은 붉은 동그라미를 살펴본다"],
-      ["F", "휴대폰 카메라"], ["G", "개조된 펜"], ["I", "가진 물건을 꺼내 본다"], ["Tab", "수첩"], ["B", "증거판"], ["Esc · L", "마우스를 놓는다 (L이나 누르기로 다시 잡는다)"], ["Esc", "닫는다 · 물러난다"]];
+      ["F", "휴대폰 카메라"], ["G", "개조된 펜"], ["I", "가진 물건을 꺼내 본다"], ["Tab", "수첩"], ["B", "증거판"], ["Esc · L", "마우스 커서를 꺼낸다 (L이나 누르기로 다시 시점을 잡는다)"], ["Esc", "닫는다 · 대화를 마친다"]];
     return [head("조작", "손에 익히는 것"),
       el("ul.n-keys", rows.map(([k, v]) => el("li", el("kbd", k), el("span", v)))),
       el("h4", def.report ? `${def.report.title}에서` : "증거판에서"),

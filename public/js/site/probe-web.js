@@ -28,12 +28,15 @@ function figQ14() {
     el("ol", [1, 2, 3, 4, 5].map((n) => el("li", el("i", CIRCLED[n]), String(n)))));
 }
 
-// 받침에 맞춘 '로/으로' (ㄹ 받침과 받침 없는 말은 '로')
-const ro = (word) => {
-  const c = String(word).trim().charCodeAt(String(word).trim().length - 1);
-  if (!(c >= 0xac00 && c <= 0xd7a3)) return "(으)로";
-  const tail = (c - 0xac00) % 28;
-  return tail === 0 || tail === 8 ? "로" : "으로";
+// 받침에 맞춘 '로/으로' (ㄹ 받침과 받침 없는 말은 '로'). 숫자와 로마자는 읽는 소리로 본다: "NIR-07"은 '칠'로 끝나니 '로', "LAB"은 '비'로 끝나니 '로'.
+export const ro = (word) => {
+  const ch = String(word).trim().slice(-1), c = ch.charCodeAt(0);
+  if (c >= 0xac00 && c <= 0xd7a3) {
+    const tail = (c - 0xac00) % 28;
+    return tail === 0 || tail === 8 ? "로" : "으로";
+  }
+  if (/[0-9]/.test(ch)) return "036".includes(ch) ? "으로" : "로"; // 영, 삼, 육
+  return /[mnMN]/.test(ch) ? "으로" : "로"; // 엠, 엔
 };
 export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
   const W = def.records.web, A = Object.values(def.records.answers || {})[0];
@@ -102,7 +105,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
     const terms = webTerms(def, st);
     put(termsEl, el("h5", def.report ? "검색어" : "찾아볼 낱말"),
       terms.length ? terms.map((t, i) => el("button.w-term", { style: { rotate: `${((i * 37) % 5) - 2}deg` }, title: `${t.from}에서`, onclick: () => search(t.text) }, t.text)) : el("p.w-dim", def.report ? "아직 적어 둔 검색어가 없다." : "아직 적어 둔 낱말이 없다."),
-      el("p.w-dim", def.report ? "수첩에 적힌 말이다. 다른 말을 직접 쳐 넣어도 된다." : "수첩에 적힌 낱말이다. 다른 말을 직접 쳐 넣어도 된다."));
+      el("p.w-dim", def.report ? "수첩에 적힌 말이다. 다른 말을 직접 입력해도 된다." : "수첩에 적힌 낱말이다. 다른 말을 직접 입력해도 된다."));
     const cards = webCards(def);
     put(clipsEl, el("h5", "오려 둔 것"),
       el("ul", cards.map((id) => {
@@ -128,7 +131,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
       put(viewEl, el(`div.w-page.find${R ? ".has" : ""}`,
         el("div.w-logo", el("b", "모아"), "찾기"), form,
         !R ? (me.trail.length ? el("div.w-trail", el("span", def.report ? "찾아본 검색어" : "찾아본 낱말"), me.trail.map((t) => el("button", { onclick: () => search(t) }, t))) : null)
-          : R.short ? el("p.w-none", "두 글자 이상 넣는다.")
+          : R.short ? el("p.w-none", "두 글자 이상 입력한다.")
           : !R.results.length ? el("p.w-none", `“${R.query}”${ro(R.query)} 찾은 것이 없다. ${def.report ? "다른 검색어를 넣어 본다." : "수첩에 적힌 낱말을 넣어 본다."}`)
           : el("ol.w-results", R.results.map((x) => el(`li${x.seen ? ".seen" : ""}`, { onclick: () => go(x.id) }, el("small", x.siteName), el("b", x.title), el("p", x.snippet), x.seen ? el("i", "읽음") : null)))));
       viewEl.scrollTop = 0;

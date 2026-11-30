@@ -1053,3 +1053,32 @@ test("글과 이야기: 카드는 들은 말과 같고, 자수 글의 카드에 
   // 첨삭의 기준 이름은 홀로 읽어도 뜻이 선다
   assert.ok(R.points.every((p) => !p.name.includes("그것")));
 });
+
+test("외부 평가에서 고친 것: 번호를 받기 전의 표나래, 하지 않은 말의 카드, 조사, 조작 안내", async () => {
+  const { sayAsMarked } = await import("../public/js/site/state.js");
+  const { ro } = await import("../public/js/site/probe-web.js");
+  const cast = (id) => CASE.cast.find((n) => n.id === id);
+  // 좌석표에서 이름을 본 것만으로는 전화할 수 있다고 적지 않는다. 번호를 받으면 바뀐다.
+  let st = begin();
+  apply(st, { evidence: ["C3"] });
+  const narae = () => peoplePage(CASE, st).find((p) => p.id === "narae");
+  assert.equal(narae().where, "연락처를 모른다.");
+  apply(st, { flags: ["narae_ok"] });
+  assert.ok(narae().where.includes("C: 연락처"));
+  // 모델이 은결의 일을 말했다고 표시했는데 말에 이름이 없으면, 적어 둔 말로 한다(카드 「문태윤의 말: 소은결」이 이름보다 먼저 나오지 않게)
+  const t4 = cast("taeyun").facts.find((f) => f.id === "t4");
+  const vague = { speech: "잡힌 사람 가운데 한 명은 아무것도 안 했어요.", revealed: ["t4"], trust_delta: 0, end: false };
+  assert.equal(sayAsMarked(cast("taeyun"), [], vague).speech, t4.say);
+  const said = { ...vague, speech: "은결이는 아무것도 안 했어요. 시계 하나였어요." };
+  assert.equal(sayAsMarked(cast("taeyun"), [], said).speech, said.speech, "말에 들어 있으면 모델의 말을 그대로 둔다");
+  assert.equal(sayAsMarked(cast("taeyun"), ["t4"], vague).speech, vague.speech, "이미 한 말은 다시 따지지 않는다");
+  // 숫자와 로마자로 끝나는 검색어의 조사
+  assert.deepEqual(["NIR-07", "CCTV", "루미온", "전원 적발", "온결"].map(ro), ["로", "로", "으로", "로", "로"]);
+  // 도구로만 찾는 자리는 수첩에 적힐 이름이 있다
+  for (const site of sites) for (const sp of site.spots.filter((s) => s.secret)) assert.ok(sp.noteLabel, `${sp.id}: 수첩의 '다닌 순서'에 적힐 이름`);
+  // 누를 것이 없는 키는 조작 안내에 없고, 옛 말투가 남아 있지 않다
+  const keys = CASE.keys.flat().join(" ");
+  assert.ok(!CASE.keys.some(([k]) => k === "I") && !keys.includes("마우스를 놓는다") && !keys.includes("물러난다"));
+  // 탁서진은 되물을 때 까닭을 대지 않는다
+  assert.ok(cast("tak").persona.includes("까닭을 대거나 사정을 설명하지 않는다") && !cast("tak").persona.includes("범위가 아니다"));
+});

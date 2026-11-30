@@ -120,11 +120,11 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       return bar.replaceChildren(
         el("span.r-cover", { title: "지금까지 내가 한 일" }, `약도의 ${C.placesAll}곳 가운데 ${C.places}곳에 가 보았다 · 이야기한 사람 ${C.talked}명 · 모은 것 ${C.cards}장 (내 메모 ${C.memos}장) · 붙인 근거 ${C.attached}장`),
         el("span.r-warn", "한 번만 낼 수 있다. 내고 나면 고칠 수 없다."),
-        el("button.r-btn", { onclick: () => ((confirm = false), drawBar()) }, "더 본다"),
+        el("button.r-btn", { onclick: () => ((confirm = false), drawBar()) }, "아직 안 낸다"),
         el("button.r-btn.go", { onclick: () => submit() }, "낸다"));
     }
     bar.replaceChildren(el("span.r-count", `${V.text.length} / ${MAX_TEXT}자`), el("span.r-hint", hint),
-      el("button.r-btn", { onclick: () => close() }, "덮는다 (Esc)"),
+      el("button.r-btn", { onclick: () => close() }, "닫는다 (Esc)"),
       el(`button.r-btn.go${can.ok ? "" : ".off"}`, { disabled: can.ok ? null : "true", onclick: () => ((confirm = true), drawBar()) }, `${R.to}에게 낸다`));
   }
   function flash(text) {
@@ -170,7 +170,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
         waitEnd();
         layer.classList.remove("sending");
         draw();
-        flash("평가가 닿지 않았다. 낸 것으로 치지 않는다. 잠시 뒤에 다시 낼 수 있다.");
+        flash("평가를 받지 못했다. 낸 것으로 치지 않는다. 잠시 뒤에 다시 낼 수 있다.");
         return;
       }
     } else await new Promise((r) => setTimeout(r, 900));
@@ -201,7 +201,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
       el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
       el("p.r-endsub", V.sub),
       ...accusedLines(V),
-      el("p.r-endtally", `글로 밝힌 것 ${V.tally.right} / ${V.tally.total} · 근거까지 선 것 ${V.tally.proven}`),
+      el("p.r-endtally", `글로 밝힌 것 ${V.tally.right} / ${V.tally.total} · 근거까지 갖춘 것 ${V.tally.proven}`),
       el("p.r-endnote", "무엇을 밝혔고 무엇이 모자랐는지는, 그날 있었던 일을 본 뒤에 적힌다.")));
     layer.classList.add("ended");
     bar.replaceChildren(el("span.r-hint", V.by === "llm" ? "" : "AI에 연결되지 않아 규칙으로 평가했다."), el("button.r-btn.go", { onclick: () => close("reveal") }, "그날 있었던 일을 본다"));
@@ -212,11 +212,11 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     left.replaceChildren(el("div.r-result",
       el("em", def.caseTitle),
       el("h2", V.title),
-      el("p.r-tally", el("b", `${V.tally.proven}`), ` / ${V.tally.total}`, el("small", "글과 근거가 함께 선 것")),
+      el("p.r-tally", el("b", `${V.tally.proven}`), ` / ${V.tally.total}`, el("small", "글과 근거를 함께 갖춘 것")),
       el("p.r-tally2", `글로 밝힌 것 ${V.tally.right} · 그 가운데 근거가 모자란 것 ${V.tally.right - V.tally.proven}`),
       ...accusedLines(V),
       V.summary ? el("div.r-quote", el("b", R.to), el("p", V.summary)) : el("div.r-quote", el("b", R.to), V.line.map((l) => el("p", l))),
-      el("p.r-legend", el("span", "글 ", STARS[2], " 밝혔다"), el("span", "근거 ", STARS[2], " 받친다"), el("span", STARS[1], " 일부"), el("span", STARS[0], " 아니다")),
+      el("p.r-legend", el("span", "글 ", STARS[2], " 밝혔다"), el("span", "근거 ", STARS[2], " 충분하다"), el("span", STARS[1], " 일부"), el("span", STARS[0], " 없다")),
       V.by === "llm" ? null : el("p.r-endnote", "AI에 연결되지 않아 규칙으로 평가했다.")));
     right.replaceChildren(
       el("div.r-head", el("h2", "첨삭"), el("span", "내 추리와 그날 있었던 일")),
@@ -231,7 +231,10 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
         a.note ? el("p.r-note", a.note) : null,
         el("div.r-truth", el("em", "그날 있었던 일"), el("p", a.truth)))),
       V.rest ? el("section.r-ask.done.r-rest", el("div.r-truth", el("em", "묻지 않은 것"), el("p", V.rest))) : null);
-    bar.replaceChildren(el("span.r-hint", "취재를 마쳤다. 현장은 그대로 돌아볼 수 있다."), el("button.r-btn.go", { onclick: () => close() }, "덮는다 (Esc)"));
+    // 다 끝났다. 현장에 남아도 되고, 본 게임의 지도로 나가도 된다 (약도의 "세계지도로 나간다"와 같은 길).
+    bar.replaceChildren(el("span.r-hint", "취재를 마쳤다. 현장은 그대로 돌아볼 수 있다."),
+      el("a.r-btn.r-out", { href: "/?resume", title: "세계지도로 나간다. 지금까지 한 것은 저장돼 있다." }, "세계지도로 나간다"),
+      el("button.r-btn.go", { onclick: () => close() }, "닫는다 (Esc)"));
   }
 
   function draw() {

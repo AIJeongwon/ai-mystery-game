@@ -414,7 +414,7 @@ def build_admin():
     dp = board(R, "notice_board", nc, 1.5, 1.0, "+y", "board_green")
     paper(R, "notice", "oq_notice.png", off(nc, "+y", dp, 0.0, 0.0), 0.62, 0.853, "+y")
     paper(R, "notice2", "pl_school_notice.png", off(nc, "+y", dp, -0.52, 0.05), 0.33, 0.44, "+y")
-    paper(R, "notice3", "pl_schedule.png", off(nc, "+y", dp, 0.52, -0.03), 0.33, 0.44, "+y")
+    paper(R, "notice3", "oq_schedule.png", off(nc, "+y", dp, 0.52, -0.03), 0.33, 0.44, "+y")
     # 민원대
     R.box("counter_body", (-4.4, -1.65, 0), (-0.9, -1.27, 1.0), "laminate_white", uv=1.0)
     R.box("counter_top", (-4.42, -1.72, 1.0), (-0.87, -1.22, 1.045), "wood", uv=1.0)
@@ -436,13 +436,45 @@ def build_admin():
 
 
 # ═══════════ 새솔고 3층: 복도와 12시험실 ═══════════
+def recloth(me, key, top, hair=None):
+    """같은 몸에 윗옷 빛깔만 바꾼 한 벌. 바탕색 그림에서 윗옷(어두운 남색)인 점만 골라 새 빛깔로 칠한다. 주름의 밝기는 남긴다.
+    색을 곱하는 것(R.tint)으로는 어두운 옷이 바뀌지 않아 스물네 명이 모두 같은 옷으로 보였다. hair를 주면 머리(검정)도 그 빛깔로 바꾼다."""
+    import numpy as np
+    me2 = me.copy()
+    me2.name = "tripo_" + key
+    m = me2.materials[0].copy()
+    m.name = "tripo_" + key
+    tex = next(n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.name.endswith("basecolor"))
+    src = tex.image
+    w, h = src.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    src.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    r, g, b = px[:, 0], px[:, 1], px[:, 2]
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    cloth = (lum > 0.085) & (lum < 0.36) & (b > r * 1.12)
+    if cloth.any():
+        k = (lum[cloth] / max(1e-4, float(lum[cloth].mean())))[:, None]
+        px[cloth, :3] = np.clip(np.array(top, dtype=np.float32)[None, :] * (0.55 + 0.45 * k), 0, 1)
+    if hair is not None:
+        dark = (lum <= 0.085) & (np.abs(r - b) < 0.03)
+        px[dark, :3] = np.clip(np.array(hair, dtype=np.float32)[None, :] * (0.6 + lum[dark][:, None] * 5), 0, 1)
+    img = bpy.data.images.new("pose_%s_basecolor" % key, w, h, alpha=False)
+    img.pixels.foreach_set(px.ravel())
+    img.pack()
+    tex.image = img
+    me2.materials[0] = m
+    return me2
+
+
 def people(R):
-    """재현 장면의 사람들: 앉은 수험생(태윤의 몸에 자세를 잡은 것, 옷 빛깔만 다르게)과 서 있는 감독관."""
+    """재현 장면의 사람들: 앉은 수험생(태윤의 몸에 자세를 잡은 것, 윗옷 빛깔을 다르게)과 서 있는 감독관."""
     sit = pose_char.bake("taeyun", "sit", 1.72, 0.14)
     write = pose_char.bake("taeyun", "write", 1.64, 0.14)
     stand = pose_char.bake("bae", "stand", 1.62, 0.22)
-    tints = [sit] + [R.tint(sit, "student%d" % i, c) for i, c in enumerate(((0.80, 0.86, 1.0), (1.0, 0.90, 0.80), (0.74, 0.76, 0.80), (0.90, 1.0, 0.90), (1.0, 0.84, 0.86)))]
-    return dict(sit=tints, write=R.tint(write, "student_narae", (1.0, 0.86, 0.80)), stand=stand)
+    tops = (((0.50, 0.51, 0.54), None), ((0.44, 0.17, 0.20), (0.20, 0.13, 0.09)), ((0.40, 0.43, 0.29), None), ((0.37, 0.50, 0.66), (0.17, 0.12, 0.09)), ((0.80, 0.76, 0.66), None))
+    tints = [sit] + [recloth(sit, "student%d" % i, top, hair) for i, (top, hair) in enumerate(tops)]
+    return dict(sit=tints, write=recloth(write, "student_narae", (0.84, 0.66, 0.68), (0.19, 0.12, 0.09)), stand=stand)
 
 
 def build_floor3():
@@ -489,7 +521,7 @@ def build_floor3():
     # 뒷벽의 게시판과 청소함
     kc = (HX, -0.6, 1.5)
     dp = board(R, "back_board", kc, 3.6, 1.1, "-x", "board_green")
-    paper(R, "back_notice0", "pl_schedule.png", off(kc, "-x", dp, -1.2, 0), 0.5, 0.667, "-x")
+    paper(R, "back_notice0", "oq_schedule.png", off(kc, "-x", dp, -1.2, 0), 0.5, 0.667, "-x")
     paper(R, "back_notice1", "pl_school_notice.png", off(kc, "-x", dp, -0.5, 0.02), 0.5, 0.667, "-x")
     put(R, "room_cabinet", "locker_cabinet", HX - 0.26, 2.9, "-x", size=(0.5, 0.9, 1.8), dec=0.6, key="locker")
     collider(R, "room_cabinet", (HX - 0.54, 2.42, 0), (HX, 3.38, 1.8))
@@ -563,7 +595,7 @@ def build_floor3():
     nb = (0.0, HY + T, 1.5)
     dp = board(R, "corr_board", nb, 2.4, 1.0, "+y", "board_green")
     paper(R, "corr_notice", "oq_notice.png", off(nb, "+y", dp, -0.7, 0), 0.6, 0.825, "+y")
-    paper(R, "corr_notice2", "pl_schedule.png", off(nb, "+y", dp, 0.0, 0.02), 0.5, 0.667, "+y")
+    paper(R, "corr_notice2", "oq_schedule.png", off(nb, "+y", dp, 0.0, 0.02), 0.5, 0.667, "+y")
     paper(R, "corr_notice3", "pl_school_notice.png", off(nb, "+y", dp, 0.7, -0.02), 0.5, 0.667, "+y")
     R.cyl("extinguisher", (-6.9, cy1 - 0.14, 0.02), 0.07, 0.42, "red", seg=12)
     R.cyl("extinguisher_neck", (-6.9, cy1 - 0.14, 0.44), 0.025, 0.08, "black", seg=8)
@@ -686,7 +718,7 @@ def build_lab():
     nc = (0.9, y1 - 0.075, 1.45)
     dp = board(R, "lab_cork", nc, 1.1, 0.8, "-y", "cork")
     paper(R, "loss_report", "oq_loss.png", off(nc, "-y", dp, -0.2, 0), 0.32, 0.32, "-y")
-    paper(R, "lab_cork_note", "pl_schedule.png", off(nc, "-y", dp, 0.28, 0.02), 0.3, 0.4, "-y")
+    paper(R, "lab_cork_note", "oq_labnote.png", off(nc, "-y", dp, 0.28, 0.02), 0.3, 0.4, "-y")
     paper(R, "lumion_sign", "oq_lumion.png", (2.35, y1 - 0.0795, 2.1), 1.5, 0.433, "-y", rough=0.5)
     clock(R, "wall_clock", x1 - 0.075, 1.6, 2.3, "-x")
     # 선반 둘, 작업대, 부품 상자

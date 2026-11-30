@@ -437,6 +437,10 @@ export async function createSite(root, def, opts = {}) {
   // 브라우저가 마우스를 잡게 해 주지 않는 곳(앱에 끼워 넣은 창 따위)에서는 잡지 않은 채로 따라간다:
   // 마우스를 움직이는 만큼 돌고, 화면 가장자리에 대고 있으면 계속 돈다.
   let follow = false, lockDeniedOnce = false;
+  // 따라가는 중에 화면 위의 버튼(대화 끝내기 따위)을 누르고 돌아오면 커서가 한 번에 멀리 뛰고, 가장자리에 놓여 있기도 하다.
+  // 그 한 걸음은 시점으로 치지 않고(followSkip), 커서가 화면 안쪽을 한 번 지난 뒤에만 가장자리에서 돈다(edgeArmed).
+  let followSkip = false, edgeArmed = false;
+  const EDGE = 0.12;
   const looking = () => pointerLocked || follow;
   function markLook() {
     hud.layer.classList.toggle("locked", looking());
@@ -473,10 +477,16 @@ export async function createSite(root, def, opts = {}) {
   }
   function syncLock() {
     if (HANDS.has(mode) || handsFree) {
+      followSkip = true;
+      edgeArmed = false;
       if (pointerLocked) releaseLook(true);
     } else if (LOOK.has(mode) && wantLock && !pointerLocked) grabLook();
   }
   const setMode = (m) => {
+    if (!LOOK.has(m)) {
+      followSkip = true;
+      edgeArmed = false;
+    }
     mode = m;
     hud.setMode(m);
     syncLock();
@@ -599,9 +609,9 @@ export async function createSite(root, def, opts = {}) {
       const s = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0);
       const turn = (keys.has("ArrowLeft") ? 1 : 0) - (keys.has("ArrowRight") ? 1 : 0);
       if (turn) P.yaw += turn * 1.9 * dt;
-      if (follow && mouse.inside) {
+      if (follow && mouse.inside && edgeArmed) {
         // 가장자리 한 뼘 안에 마우스를 대고 있으면 그쪽으로 계속 돈다
-        const nx = mouse.x / (canvas.clientWidth || 1), edge = 0.12;
+        const nx = mouse.x / (canvas.clientWidth || 1), edge = EDGE;
         const push = nx < edge ? (edge - nx) / edge : nx > 1 - edge ? -(nx - (1 - edge)) / edge : 0;
         if (push) P.yaw += clamp(push, -1, 1) * 1.7 * dt;
       }
@@ -997,7 +1007,7 @@ export async function createSite(root, def, opts = {}) {
     bounds: { minX: bounds.min.x, maxX: bounds.max.x, minZ: bounds.min.z, maxZ: bounds.max.z },
     boxes: boxes.filter((b) => !b.name.startsWith("npc_") && !nav.off.has(b.name)),
     labels: def.map?.labels || [],
-    spots: spots.filter((sp) => sp.kind !== "npc" && !sp.instant).map((sp) => ({ id: sp.id, label: sp.label, x: sp.pos.x, y: sp.pos.y, z: sp.pos.z, status: spotStatus(sp, st) })).filter((sp) => sp.status === "open" || sp.status === "done"),
+    spots: spots.filter((sp) => sp.kind !== "npc" && !sp.instant && !(sp.secret && spotStatus(sp, st) !== "done")).map((sp) => ({ id: sp.id, label: sp.label || sp.noteLabel || "", x: sp.pos.x, y: sp.pos.y, z: sp.pos.z, status: spotStatus(sp, st) })).filter((sp) => sp.status === "open" || sp.status === "done"),
     me: perch ? { x: wpos(perch.view).x, z: wpos(perch.view).z, yaw: P.yaw, note: perch.label || "" } : { x: P.x, z: P.z, yaw: P.yaw, note: mode === "ladder" || st.flags.on_ladder ? "사다리 위" : "" },
     npcs: npcs.map((n) => ({ name: n.def.name, x: n.root.position.x, z: n.root.position.z })),
   });
@@ -1140,7 +1150,7 @@ export async function createSite(root, def, opts = {}) {
       for (const e of irList) {
         if (!e.on) continue;
         const dir = tmp.copy(e.pos).sub(eye), dist = dir.length(), a = fwd.angleTo(dir.normalize());
-        if (dist < (e.src.range ?? 8) && a < best) {
+        if (dist < (e.src.range ?? 8) && a < best && !wallBetween(eye.x, eye.z, e.pos.x, e.pos.z)) {
           best = a;
           src = e.src;
         }
@@ -1163,6 +1173,34 @@ export async function createSite(root, def, opts = {}) {
     else if (tool === "pen") hud.setTool("pen", { digit: aimed ? "4" : "E" });
   }
 
+  // ── 벽 너머의 것은 잡히지 않는다 ──
+  // 벽의 충돌 상자(col_<방>_w<방위>_<n>)를 눈과 조사점 사이의 선분이 지나면 가린 것으로 친다. 문이 난 자리에는 상자가 없으니 문 너머는 보인다.
+  // 벽에 붙은 것(스위치, 칠판)이 제 벽에 가리지 않게 조사점 바로 앞까지만 보고, 벽 속에 든 것(창)은 그 벽을 치지 않는다.
+  const wallBoxes = boxes.filter((b) => /_w[nsew](_[a-z]+)?_\d+$/.test(b.name));
+  function wallBetween(ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    if (len < 0.3) return false;
+    const k = (len - 0.1) / len, sx = dx * k, sz = dz * k;
+    for (const b of wallBoxes) {
+      if (nav.off.has(b.name)) continue;
+      if (bx > b.minX - 0.02 && bx < b.maxX + 0.02 && bz > b.minZ - 0.02 && bz < b.maxZ + 0.02) continue;
+      let t0 = 0, t1 = 1, hit = true;
+      for (const [o, d, lo, hi] of [[ax, sx, b.minX, b.maxX], [az, sz, b.minZ, b.maxZ]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (o <= lo || o >= hi) hit = false;
+        } else {
+          const u0 = (lo - o) / d, u1 = (hi - o) / d;
+          t0 = Math.max(t0, Math.min(u0, u1));
+          t1 = Math.min(t1, Math.max(u0, u1));
+          if (t0 >= t1) hit = false;
+        }
+        if (!hit) break;
+      }
+      if (hit) return true;
+    }
+    return false;
+  }
+
   // ── 조사점 표시와 눈길 ──
   const tmp = new THREE.Vector3();
   function updateSpots(dt) {
@@ -1176,6 +1214,7 @@ export async function createSite(root, def, opts = {}) {
       if (mode === "ladder" && !lockOpen({ flags: ["on_ladder"] }, st)) continue;
       const dist = eye.distanceTo(s.pos);
       if (dist > (s.radius ?? 2.6)) continue;
+      if (wallBetween(eye.x, eye.z, s.pos.x, s.pos.z)) continue;
       if (mode === "ladder" && !s.far && s.kind !== "npc" && !(s.showIf?.flags || []).includes("on_ladder")) continue;
       if (mode === "perch" && !s.far) continue; // 앉은 자리에서는 눈으로 닿는 것만
       const key = s.node || (s.at ? s.at.join(",") : s.id);
@@ -1311,6 +1350,11 @@ export async function createSite(root, def, opts = {}) {
     mouse.y = e.clientY - r.top;
     mouse.inside = true;
     if (!looking() || busy || !LOOK.has(mode)) return;
+    if (follow) {
+      const nx = mouse.x / (canvas.clientWidth || 1);
+      if (nx > EDGE && nx < 1 - EDGE) edgeArmed = true;
+      if (followSkip || Math.abs(e.movementX) > LOOK_JUMP || Math.abs(e.movementY) > LOOK_JUMP) return void (followSkip = false);
+    }
     // 잠근 직후나 창을 오갈 때 브라우저가 한 번씩 큰 값을 던진다. 그런 튐은 버린다.
     const mx = clamp(e.movementX, -LOOK_JUMP, LOOK_JUMP), my = clamp(e.movementY, -LOOK_JUMP, LOOK_JUMP);
     P.yaw -= mx * LOOK_SENS;

@@ -217,13 +217,13 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     el("div.k-scale", [0, 1, 2, 3, 4].map((k) => el("span", { style: { left: `${k * 25}%` } }, hhmm(B.from + Math.round(((B.to - B.from) * k) / 4))))));
   const playLabel = el("span");
   const playBtn = el("button.k-btn.k-play", { type: "button", onclick: () => toggle() }, playLabel, el("kbd", "Space"));
-  const speedBtns = SPEEDS.map((s) => el("button.k-btn.k-speed", { type: "button", title: s === 1 ? "제 빠르기로 돌린다" : `${s}배로 빨리 돌린다`, onclick: () => setSpeed(s) }, `×${s}`));
+  const speedBtns = SPEEDS.map((s) => el("button.k-btn.k-speed", { type: "button", title: s === 1 ? "1배속으로 재생" : `${s}배속으로 재생`, onclick: () => setSpeed(s) }, `×${s}`));
   const deck = el("div.k-deck", scrub, el("div.k-btns",
     playBtn,
     el("button.k-btn", { type: "button", title: "방금 지나간 것을 다시 본다", onclick: () => jump(-10) }, "10초 되감기"),
     el("button.k-btn", { type: "button", onclick: () => jump(-30) }, "◀◀ 30초 뒤로"),
     el("button.k-btn", { type: "button", onclick: () => jump(30) }, "30초 앞으로 ▶▶"),
-    el("div.k-speeds", el("em", "빠르기"), speedBtns)));
+    el("div.k-speeds", el("em", "배속"), speedBtns)));
   const lastEl = el("p.k-last"), nowEl = el("p.k-now");
   const stampBtns = [1, 2, 3, 4, 5].map((n) => el("button.k-stamp", { type: "button", "aria-label": `${n}번 번쩍였다고 찍는다`, onclick: () => stampNow(n) }, el("b", String(n)), "번"));
   const countEl = el("div.k-count",
@@ -273,7 +273,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     const whole = Math.floor(pos + 1e-6), m = B.from + Math.floor(whole / 60);
     text(timeEl, `${dayOf(m)} ${hhmm(m)}:${String(whole % 60).padStart(2, "0")}`);
     text(modeEl, pos >= dur ? "■ 녹화 끝" : !playing ? "∥ 정지" : speed > 1 ? `▶▶ ×${speed}` : "▶ 재생");
-    text(playLabel, playing ? "∥ 멈춘다" : "▶ 돌린다");
+    text(playLabel, playing ? "∥ 정지" : "▶ 재생");
     screenEl.classList.toggle("paused", !playing);
     speedBtns.forEach((b, i) => {
       b.classList.toggle("on", SPEEDS[i] === speed);
@@ -298,7 +298,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
         to = Math.max(pos, starts[i] - LEAD);
         speed = 1;
         if (M) resumeAt = starts[i] + (B.bursts[i].n * CYCLE) / 1000 + 2.5;
-        if (!told && !locked()) F.slip(M ? "화면에서 무언가 번쩍였다. 그 대목은 제 빠르기로 돌아간다." : "유리창에 무언가 비친다. 느리게 돌려서 센다.");
+        if (!told && !locked()) F.slip(M ? "화면에서 무언가 번쩍였다. 그 대목은 1배속으로 돌아간다." : "유리창에 무언가 비친다. 느리게 돌려서 센다.");
         told = true;
       }
     } else if (resumeAt != null && cruise > 1 && to >= resumeAt) {
@@ -552,7 +552,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
 
     put(marksEl, cells.map((c) => (c.n != null || known.has(c.i) ? el(`i.k-mark${c.n != null ? "" : ".seen"}`, { style: { left: `${((starts[c.i] / dur) * 100).toFixed(2)}%` } }) : null)));
     for (const b of stampBtns) b.disabled = v.done;
-    text(lastEl, v.done ? "다 읽었다. 영상은 다시 돌려 볼 수 있다." : lastNote || (stamped ? `지금까지 ${stamped}번을 찍었다.` : "아직 찍은 것이 없다."));
+    text(lastEl, v.done ? "다 읽었다. 영상은 다시 돌려 볼 수 있다." : lastNote || (stamped ? `지금까지 번쩍임 ${stamped}개를 적어 두었다.` : "아직 적어 둔 것이 없다."));
 
     if (M) {
       put(noteEl,

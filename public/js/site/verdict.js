@@ -232,7 +232,7 @@ export function submitVerdict(def, st, graded = null, by = "rule") {
 }
 
 // 낸 뒤의 첨삭: 내 글과 붙인 근거, 그리고 밝혔어야 할 것마다 평가와 진상
-const CLAIM = ["글에 없다", "일부만 밝혔다", "밝혔다"], SUPPORT = ["근거가 없다", "근거가 모자라다", "근거가 받친다"];
+const CLAIM = ["글에 없다", "일부만 밝혔다", "밝혔다"], SUPPORT = ["근거가 없다", "근거가 모자라다", "근거가 충분하다"];
 export function reviewView(def, st) {
   if (!st.verdict) return null;
   const E = def.report.endings[st.verdict.ending];

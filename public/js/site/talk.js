@@ -2,7 +2,7 @@
 // 묻는 말은 자유롭게 쓴다. 증거를 두 장까지 내밀 수 있다. 받아 적을 말에는 밑줄을 긋는다(문장을 누른다).
 // 무엇을 말할 수 있는지는 state.js의 규칙이 정한다. LLM이 없으면 같은 규칙으로 정해 둔 대사를 말한다.
 import { el, typeInto } from "./hud.js";
-import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, dueByAsk, heardIn, sentences, memoLines } from "./state.js";
+import { sayable, acceptNpcReply, ruleNpcReply, dueByShown, dueByAsk, heardIn, sayAsMarked, sentences, memoLines } from "./state.js";
 import { ask, llm } from "../llm/api.js";
 import { siteNpcRequest, siteNpcTurn } from "../llm/tasks/site-npc.js";
 
@@ -14,12 +14,17 @@ const eul = (word) => {
   return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "를" : "을";
 };
 
-// 내민 것을 받아 보는 한 줄. 내민 카드나 인물과 상관없이 차례대로 돌려 쓴다.
+// 내민 것을 받아 보는 한 줄. 카드가 무슨 내용인지, 누구에게 내미는지와 상관없이 차례대로 돌려 쓴다.
+// 갈리는 것은 카드의 종류뿐이다: 물건과 문서는 건네거나 찍어 보내고, 받아 적은 말과 오려 둔 글은 읽어 준다.
 const BEATS = {
   face: ["받아 들고 한참 들여다본다.", "받아서 말없이 본다.", "건네받아 천천히 살펴본다."],
+  faceRead: ["읽어 주는 것을 끝까지 듣는다.", "읽어 주는 말을 말없이 듣는다.", "수첩에 적힌 말을 가만히 듣는다."],
   phone: ["사진을 보냈다. 전화 너머가 잠깐 조용하다.", "사진을 보냈다. 잠깐 말이 끊긴다.", "사진을 보냈다. 저쪽에서 화면을 들여다보는 기척이 난다."],
+  phoneRead: ["적어 둔 것을 읽어 주었다. 전화 너머가 잠깐 조용하다.", "적어 둔 것을 읽어 주었다. 잠깐 말이 끊긴다.", "적어 둔 것을 읽어 주었다. 저쪽에서 받아 적는 기척이 난다."],
 };
 let beats = 0;
+// 카드 칸을 종류로 거를 때 쓰는 이름
+const KIND_LABEL = { 진술: "들은 말", 글: "글", 문서: "문서", 물건: "물건", 기록: "기록" };
 // 이/가
 const iGa = (word) => {
   const last = [...String(word)].reverse().find((c) => c >= "가" && c <= "힣");
@@ -28,16 +33,18 @@ const iGa = (word) => {
 
 export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
   const W = npc.phone ? { show: "보낸다", things: "보낼 것", leave: "전화를 끊는다 (Esc)", none: "아직 보낼 것이 없다", ask: "이것을 보내며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" }
-    : { show: "내민다", things: "내밀 것", leave: "물러난다 (Esc)", none: "아직 내밀 것이 없다", ask: "이것을 내밀며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" };
+    : { show: "내민다", things: "내밀 것", leave: "대화를 마친다 (Esc)", none: "아직 내밀 것이 없다", ask: "이것을 내밀며 무엇을 물을까 (말없이 Enter만 눌러도 된다)" };
   const titleOf = (id) => def.evidence[id]?.title || id;
   const me = (st.npc[npc.id] ||= { trust: npc.trust ?? 50, said: [], turns: 0, log: [], chat: [] });
   me.log ||= [];
   me.chat ||= [];
   let picked = []; // 내밀 증거 (두 장까지)
+  let filt = null; // 카드 칸에서 고른 종류 (없으면 모두)
   let busy = false, done = null;
 
   const log = el("div.s-talk-log");
   const tray = el("div.s-talk-tray");
+  const kindsEl = el("div.s-talk-kinds"); // 카드가 많아지면 종류로 거른다
   const showing = el("p.s-talk-showing"); // 지금 내밀고 있는 것
   const input = el("textarea.s-talk-input", { rows: "1", maxlength: "160", spellcheck: "false", autocomplete: "off", placeholder: "무엇을 물을까 (Enter로 묻는다)" });
   const mode = el("span.s-talk-mode");
@@ -48,7 +55,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
       log,
       showing,
       el("div.s-talk-ask", input, sendBtn),
-      el("div.s-talk-foot", el("span.s-talk-label", W.things), tray),
+      el("div.s-talk-foot", el("span.s-talk-label", W.things), el("div.s-talk-pick", kindsEl, tray)),
     ));
   root.append(layer);
 
@@ -57,7 +64,15 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
   const giveable = (entry) => entry.revealed.map((id) => npc.facts.find((f) => f.id === id)?.gives).filter(Boolean);
 
   function drawTray() {
-    const ids = Object.keys(st.evidence).sort((a, b) => st.evidence[a] - st.evidence[b]);
+    const all = Object.keys(st.evidence).sort((a, b) => st.evidence[a] - st.evidence[b]);
+    const kindOf = (id) => def.evidence[id]?.kind || "";
+    const kinds = [...new Set(all.map(kindOf).filter(Boolean))];
+    const many = Boolean(def.report) && all.length > 10 && kinds.length > 1;
+    if (!many || !kinds.includes(filt)) filt = null;
+    kindsEl.hidden = !many;
+    kindsEl.replaceChildren(...(many ? [null, ...kinds].map((k) => el(`button.s-talk-kind${filt === k ? ".on" : ""}`, { type: "button", onclick: () => { filt = k; drawTray(); } },
+      k ? KIND_LABEL[k] || k : "모두", el("i", String(k ? all.filter((id) => kindOf(id) === k).length : all.length)))) : []));
+    const ids = filt ? all.filter((id) => kindOf(id) === filt || picked.includes(id)) : all;
     tray.replaceChildren(...ids.map((id) => el(`button.s-talk-chip${picked.includes(id) ? ".on" : ""}`, {
       title: def.evidence[id]?.text || "",
       onclick: () => {
@@ -66,8 +81,9 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
       },
     }, def.report ? null : el("i", id), titleOf(id))));
     if (!ids.length) tray.append(el("span.dim", W.none));
-    showing.replaceChildren(...(picked.length ? [el("em", W.show), ...picked.map((id) => el("b", titleOf(id))), el("small", "다시 누르면 거둔다 · 두 장까지")] : []));
+    showing.replaceChildren(...(picked.length ? [el("em", W.show), ...picked.map((id) => el("b", titleOf(id))), el("small", "다시 누르면 뺀다 · 두 장까지")] : []));
     showing.hidden = !picked.length;
+    log.scrollTop = log.scrollHeight; // 내밀 것을 고르면 말 칸이 줄어든다. 마지막 줄이 가리지 않게 끝으로 내린다
     input.placeholder = picked.length ? W.ask : "무엇을 물을까 (Enter로 묻는다)";
     sendBtn.textContent = picked.length ? W.show : "묻는다";
   }
@@ -118,6 +134,7 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     if (llm.online) {
       const r = await ask(siteNpcRequest(def, npc, facts, st, { trust: me.trust, text, shown, memo: memoOf(shown) }));
       if (r.ok) out = acceptNpcReply(npc, ctx, r.data);
+      if (out) out = sayAsMarked(npc, me.said, out);
       // 내민 증거가 규칙에 맞는데, 또는 관문으로 적어 둔 물음(must)에 맞게 물었는데 모델이 새 말을 꺼내지 않았으면, 그 말은 규칙대로 한다
       const quiet = out && !out.revealed.some((id) => !me.said.includes(id));
       const due = quiet ? dueByShown(npc, ctx) || dueByAsk(npc, ctx) : null;
@@ -143,7 +160,10 @@ export function openTalk({ root, def, st, npc, hud, onGain, onSpeak }) {
     picked = [];
     drawTray();
     // 내민 것을 받아 보는 한 박자. 무엇을 내밀든 똑같이 적힌다(반응의 차이로 답을 알려 주지 않는다).
-    const beat = !shown.length || !def.report ? "" : npc.phone ? BEATS.phone[beats++ % BEATS.phone.length] : `${npc.name}${iGa(npc.name)} ${BEATS.face[beats++ % BEATS.face.length]}`;
+    const kindsShown = shown.map((id) => def.evidence[id]?.kind);
+    const read = npc.phone ? kindsShown.every((k) => k === "진술" || k === "글") : kindsShown.every((k) => k === "진술"); // 전화로는 글도 읽어 준다. 마주 앉으면 오려 둔 글은 보여 준다
+    const lines = BEATS[(npc.phone ? "phone" : "face") + (read ? "Read" : "")];
+    const beat = !shown.length || !def.report ? "" : npc.phone ? lines[beats++ % lines.length] : `${npc.name}${iGa(npc.name)} ${lines[beats++ % lines.length]}`;
     const entry = { q, shown, beat, a: "…", revealed: [], under: [] };
     const pending = drawEntry(entry, false);
     pending.classList.add("wait");

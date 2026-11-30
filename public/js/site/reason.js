@@ -280,6 +280,14 @@ export function unasked(def, st, npc) {
   }
   return [...new Set(out)];
 }
+// 있는 곳: 글 하나이거나, [{ text, when }, …, "그 밖에는 이 글"] (앞에서부터 맞는 것 하나)
+const whereOf = (w, st) => {
+  for (const x of [].concat(w || [])) {
+    if (typeof x === "string") return x;
+    if (lockOpen(x.when, st)) return x.text;
+  }
+  return "";
+};
 export function peoplePage(def, st) {
   const out = [];
   for (const p of def.people || []) {
@@ -287,7 +295,7 @@ export function peoplePage(def, st) {
     const npc = p.npc ? (def.cast || def.npcs).find((n) => n.id === p.npc) : null; // 사건의 인물은 다른 장소에 있어도 수첩에 남는다
     const me = npc ? st.npc[npc.id] : null;
     out.push({
-      id: p.id, npc: p.npc || null, name: npc?.name || p.name, role: npc?.role || p.role, photo: p.photo || null, unknown: Boolean(p.unknown), where: p.where || "",
+      id: p.id, npc: p.npc || null, name: npc?.name || p.name, role: npc?.role || p.role, photo: p.photo || null, unknown: Boolean(p.unknown), where: whereOf(p.where, st),
       lines: (p.lines || []).filter((l) => typeof l === "string" || lockOpen(l.when, st)).map((l) => l.text || l),
       mood: npc && (!def.report || (me?.turns && !npc.phone)) ? moodOf(me?.trust ?? npc.trust ?? 50) : null, // 「부정행위」: 만나지 않은 사람과 전화 너머의 사람은 모습을 적지 않는다 met: Boolean(me?.turns),
       said: npc ? st.statements.filter((s) => s.who === npc.name) : [],

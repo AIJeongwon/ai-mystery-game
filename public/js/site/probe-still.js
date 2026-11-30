@@ -320,7 +320,7 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     el("span.g-osd.tl", `CAM ${cam || "--"}  ${dayOf(S.at)} ${hhmm(S.at)}:${sec}  NIGHT`), el("span.g-osd.tr", "■ 정지"), lens);
   const cap = el("div.g-cap");
   const left = el("div.g-left", el("h5.g-h", "정지 화면"),
-    el("div.g-mon", screen, el("div.g-mon-foot", el("span", el("i.g-lamp"), "녹화 정지 화면"), el("span", "키워 보기 — 화면에 마우스를 올린다 · 눌러서 짚는다"))), cap);
+    el("div.g-mon", screen, el("div.g-mon-foot", el("span", el("i.g-lamp"), "녹화 정지 화면"), el("span", "확대해 보기 — 화면에 마우스를 올린다 · 눌러서 짚는다"))), cap);
 
   // ── 오른쪽: 받아 둔 문제지 ──
   const card = def.evidence?.[S.sheet.card];

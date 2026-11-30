@@ -28,7 +28,7 @@ const siteUrl = (c, restart) => `/site.html?case=${encodeURIComponent(c.id)}${re
 
 function tipOf(feat) {
   const n = caseCounts()[feat.key] || 0;
-  const line = hasNationMap(feat.key) ? (n ? `사건 ${n}건 · 눌러서 지도를 편다` : "들어온 사건 없음 · 눌러서 지도를 편다") : "아직 이 나라의 지도가 없다";
+  const line = hasNationMap(feat.key) ? (n ? `사건 ${n}건 · 눌러서 지도를 연다` : "들어온 사건 없음 · 눌러서 지도를 연다") : "아직 이 나라의 지도가 없다";
   return `<b>${escapeHtml(feat.c.ko)}</b><span>${line}</span>`;
 }
 function syncWorld() {
@@ -63,7 +63,7 @@ export async function enterNation(id, focus) {
         if (c.status.started) return { restart: false };
         const old = loadSaved(c.id);
         if (!old?.at) return { restart: true };
-        const wipe = await confirmDialog(`이 컴퓨터에 이 사건을 취재하던 기록이 남아 있다 (${fmtClock(old.minute)}). 지우고 처음부터 합니까?`, { title: "남아 있는 취재 기록", danger: true, yes: "지우고 처음부터", no: "이어서 한다" });
+        const wipe = await confirmDialog(`이 컴퓨터에 이 사건을 취재하던 기록이 남아 있다 (${fmtClock(old.minute)}). 지우고 처음부터 합니까?`, { title: "남아 있는 취재 기록", danger: true, yes: "지우고 처음부터 한다", no: "이어서 한다" });
         return wipe ? { restart: true } : { restart: false, status: await readStatus(c, old) };
       },
       onDepart: (c, { restart }) => {
