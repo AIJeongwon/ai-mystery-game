@@ -8,7 +8,8 @@
 |---|---|---|
 | `npm run check` | `lint` → `test` → `regress` 순차 실행 | 불필요 |
 | `npm run lint` | ESLint 정적 분석 (`no-undef`, 중복 키, 미사용 변수) | 불필요 |
-| `npm test` | 자동 테스트 132건 실행 (`tests/*.test.mjs`, `todo` 2건 포함) | 불필요 |
+| `npm test` | 자동 테스트 181건 실행 (`tests/*.test.mjs`) | 불필요 |
+| `npm run test:http` | 서버 HTTP 테스트 10건 실행 (`tests/http/*.test.mjs`) | 불필요 |
 | `npm run regress` | 시뮬레이션 회귀 지문 비교 (`tests/fixtures/regression-baseline.json`) | 불필요 |
 | `node tools/share-check.mjs` | 외부 접속 코드·한도·파일 보호 19항목 점검 ([서버와 공유](server.md)) | 필요 |
 | `node tools/probe.mjs` | 실행 중인 서버의 실제 LLM 응답 형식 확인 | 필요 |
@@ -24,7 +25,7 @@
 | **3D 진입·치트** | `nation.test.mjs` (6), `cheat.test.mjs` (6) | 한국·일본 시·도 경계, 사건 핀 정합성, 개요 스포일러 차단, 치트 단계 상태 재현 |
 | **3D 엔진·기록** | `site.test.mjs` (17), `prologue.test.mjs` (8), `records.test.mjs` (9) | 엔진 규칙, 이동·충돌, 대화 공개 조건, 기록 화면 판정 |
 | **LLM·서버 보안** | `llm-tasks.test.mjs` (2), `access.test.mjs` (5), `client-safety.test.mjs` (3), `modules.test.mjs` (2) | 작업 목록·스키마 일치, 코드 잠금·출처 검사, XSS 이스케이프, 모듈 임포트 무결성 |
-| **예전 방식 엔진** | `world`, `press`, `canon`, `campaign`, `content`, `countries`, `save`, `settlement`, `disclosure`, `growth` | 규칙 엔진·콘텐츠 정합성 (`canon` A-1, `content` A-18은 `todo`) |
+| **예전 방식 엔진** | `world`, `press`, `canon`, `campaign`, `content`, `countries`, `save`, `settlement`, `disclosure`, `growth` | 규칙 엔진·콘텐츠 정합성 (`event-impact`, `field-save` 포함. A-1·A-18은 원본 `develop`에서 해결되어 `todo`가 없음) |
 
 ## 브라우저 수동 확인 방법
 

@@ -3,6 +3,7 @@ import { bindRng, bindIds, hash01, clamp } from "./util.js";
 import { COUNTRIES } from "../data/countries.js";
 import { OUTLETS, RIVAL_IDS, ACTORS, AGENDAS, HOME, CAT_KEYS } from "../data/world.js";
 import { ECON } from "../data/progress.js";
+import { captureFieldSave, fieldSaveWrites, writeStorage } from "./field-save.js";
 
 export let G = null;
 export function setG(g) {
@@ -106,6 +107,8 @@ function readSave(text) {
   const today = g?.outlet?.today;
   if (today && typeof today === "object" && !Array.isArray(today) && !Object.hasOwn(today, "otherIncome")) today.otherIncome = 0;
   if (g?.v !== SAVE_VERSION || !matchesSaveShape(g, saveShape)) return null;
+  // 언론 자유가 추가된 저장도 읽되 잘못된 선택 필드는 기존 기록에 반영하지 않는다.
+  if (Object.values(g.world.c).some((d) => d?.press !== undefined && (!Number.isFinite(d.press) || d.press < 0 || d.press > 100))) return null;
   // 프롤로그가 수능 사건으로 바뀌었다. 옛 프롤로그 도중의 저장은 새 프롤로그의 처음으로 돌린다.
   const c = g.campaign;
   if (c.ch === "prologue" && (c.beat !== 0 || !c.flags.quietWorld || c.objectives?.[0]?.items?.[0]?.id !== "nation")) Object.assign(c, { beat: 0, entered: false, objectives: [] });
@@ -155,12 +158,17 @@ export function deleteSave() {
   } catch { /* 무시 */ }
 }
 export function exportSave() {
-  return JSON.stringify(G);
+  const fieldwork = captureFieldSave();
+  return JSON.stringify(Object.keys(fieldwork.sites).length || Object.keys(fieldwork.photos).length ? { ...G, fieldwork } : G);
 }
 export function importSave(text) {
-  const g = readSave(text);
+  let file;
+  try { file = JSON.parse(text); } catch { throw new Error("세이브 형식이 맞지 않습니다"); }
+  if (!file || typeof file !== "object" || Array.isArray(file)) throw new Error("세이브 형식이 맞지 않습니다");
+  const { fieldwork = { v: 1, sites: {}, photos: {} }, ...game } = file;
+  const g = readSave(JSON.stringify(game));
   if (!g) throw new Error("세이브 형식이 맞지 않습니다");
-  localStorage.setItem(SAVE_KEY, JSON.stringify(g));
+  writeStorage([...fieldSaveWrites(fieldwork), [SAVE_KEY, JSON.stringify(g)]]);
   return g;
 }
 

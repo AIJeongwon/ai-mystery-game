@@ -5,8 +5,8 @@
 //   &dev  개발자 치트를 켠다 (이 브라우저에 기억된다. ` 키로 판을 연다)   &stage=<id>  치트 단계에서 바로 연다 (dev가 켜져 있을 때)
 import { SITES, CASES } from "../data/sites/index.js";
 import { checkHealth } from "../llm/api.js";
-import { loadSaved, carryInto, saveSite, clearSite, saveKeyOf } from "./state.js";
-import { loadPhotos, savePhotos } from "./photos.js";
+import { saveSite, saveKeyOf } from "./state.js";
+import { prepareSite } from "./progress.js";
 import { cheatOn, setCheat, siteUrl } from "./cheat-panel.js";
 import { buildStage } from "./cheat.js";
 
@@ -23,30 +23,16 @@ if (q.has("stage") && cheatOn()) {
     await new Promise(() => {}); // 새 주소가 열릴 때까지 아무것도 하지 않는다
   }
 }
-const kase = CASES[q.get("case")];
-const fresh = q.has("fresh");
-if (kase && fresh) {
-  clearSite(kase.def);
-  q.delete("fresh"); // 새로 고침했을 때 또 지우지 않게 주소에서 떼어 둔다
-  history.replaceState(null, "", `${location.pathname}?${q}`);
-}
-const def = (kase ? SITES[(!fresh && loadSaved(kase.def.save)?.at) || kase.first] : SITES[q.get("site")]) || SITES.mokwon_room12;
-// 앞 사건에서 넘어왔다: 카드와 판과 수첩을 얹어 저장해 두면, 현장은 저장을 읽듯이 연다
-if (q.has("carry") && def.kind !== "desk") {
-  const from = loadSaved(q.get("carry"));
-  if (from?.evidence) {
-    saveSite(carryInto(def, from));
-    savePhotos(def.id, { ...loadPhotos(q.get("carry")) });
-  }
-  q.delete("carry");
-  history.replaceState(null, "", `${location.pathname}?${q}`);
-}
 const root = document.getElementById("site");
 const loading = root.querySelector(".s-loading");
-document.title = `${def.title} — ${def.caseTitle || "기정사실"}`;
 
 checkHealth(); // AI 연기를 쓸 수 있는지. 못 쓰면 규칙 모드로 간다.
 try {
+  // 어느 현장을 열지, 처음부터 다시 하는지, 앞 사건의 기록을 이어받는지는 progress.js가 정한다.
+  const { def, fresh } = prepareSite(q);
+  // 새로 고침이 인계나 초기화를 되풀이하지 않도록 처리한 표시를 주소에서 지운다.
+  history.replaceState(null, "", `${location.pathname}?${q}`);
+  document.title = `${def.title} — ${def.caseTitle || "기정사실"}`;
   // 책상은 3D를 쓰지 않는다. 쓰는 쪽만 내려받는다.
   if (def.kind === "desk") window.__site = await (await import("./desk.js")).createDesk(root, def, { fresh });
   else window.__site = await (await import("./engine.js")).createSite(root, def, { stats: q.has("stats"), blockout: q.has("blockout"), fresh });
