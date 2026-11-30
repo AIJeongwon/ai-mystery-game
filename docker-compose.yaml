@@ -1,0 +1,79 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web/Dockerfile
+    ports:
+      - "127.0.0.1:5173:8080"
+    networks: [front]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/api/Dockerfile
+    environment:
+      PORT: "3000"
+      CONTAINER_API: "1"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ACCESS_CODE: ${ACCESS_CODE:-}
+      DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-}
+      PER_CLIENT_DAILY_CALLS: ${PER_CLIENT_DAILY_CALLS:-}
+      PER_CLIENT_PER_MINUTE: ${PER_CLIENT_PER_MINUTE:-}
+      USAGE_FILE: /app/usage/usage.json
+    volumes:
+      - usage:/app/usage
+    networks: [front, back]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mystery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 값을 설정하세요}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [back]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mystery"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  cache:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - cachedata:/data
+    networks: [back]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  front: {}
+  back:
+    internal: true
+
+volumes:
+  pgdata: {}
+  cachedata: {}
+  usage: {}

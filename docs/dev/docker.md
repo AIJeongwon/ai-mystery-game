@@ -1,6 +1,23 @@
 # Docker 구성과 배포
 
-**설계안입니다. 아직 구현하지 않았습니다.** 지금 게임은 Node 서버 하나로 돌고([서버와 공유](server.md)), 이 문서는 그것을 Compose 구성으로 바꾸는 계획입니다. 구현 PR에서 실제 파일과 실행 결과로 바꿔 적습니다. Kubernetes는 쓰지 않습니다.
+## 현재 개발용 구성
+
+루트의 [docker-compose.yaml](../../docker-compose.yaml)은 Caddy 2(`web`), Node.js 24(`api`), PostgreSQL 16(`db`), Valkey 8(`cache`) Alpine 이미지를 사용합니다. `.env`에 개발용 `POSTGRES_PASSWORD`를 설정한 뒤 다음 명령으로 실행합니다. 키를 비워 두면 게임은 규칙 모드로 동작합니다.
+
+```sh
+docker compose config --quiet
+docker compose up --build --wait
+docker compose ps
+curl -fsS http://127.0.0.1:5173/api/health
+```
+
+게임 주소는 `http://127.0.0.1:5173`입니다. Caddy가 게임·지도·글꼴을 제공하고 API 요청을 중계합니다. API는 Compose에서 접속 코드와 공유 한도를 적용합니다. Docker 없이 `npm start`로 실행하면 기존 루프백·터널 판정을 사용합니다.
+
+DB와 캐시는 내부 네트워크에서 각각 준비 상태를 확인합니다. 현재 사용 기록은 `usage` 볼륨에 보관하며, 게임 세이브는 브라우저에 저장합니다. DB 세이브 및 Valkey 한도 집계는 아래 설계의 후속 작업입니다. 종료할 때 `docker compose down`을 사용하면 볼륨이 유지됩니다. [Compose 서비스 시작 순서](https://docs.docker.com/compose/how-tos/startup-order/)
+
+## 후속 설계
+
+아래 표와 배포 절차는 목표 구성을 설명합니다.
 
 표시: **[제안]** 팀 합의가 필요한 안 / **[미정]** 아직 정하지 않음
 
@@ -183,12 +200,12 @@ deploy/db/                   테이블 변경 파일
 
 | 구성 요소 | 라이선스 | 쓰는 곳 |
 |---|---|---|
-| Caddy | Apache-2.0 | `web` |
-| Node.js | MIT | `api`, `web` 빌드 |
-| PostgreSQL | PostgreSQL License | `db` |
-| Valkey | BSD-3-Clause | `cache` |
+| Caddy 2 | [Apache-2.0](https://github.com/caddyserver/caddy/blob/master/LICENSE) | `web` |
+| Node.js 24 | [MIT 및 번들 구성 요소별 조건](https://github.com/nodejs/node/blob/main/LICENSE) | `api`, `web` 빌드 |
+| PostgreSQL 16 | [PostgreSQL License](https://www.postgresql.org/about/licence/) | `db` |
+| Valkey 8 | [BSD-3-Clause](https://github.com/valkey-io/valkey/blob/8.0/COPYING) | `cache` |
 
-버전은 구현할 때 고정하고 라이선스를 다시 확인합니다. 게임이 쓰는 패키지의 라이선스는 [기술 구조](architecture.md)에 있습니다.
+개발용 이미지 태그는 위 주 버전을 따릅니다. 게임이 쓰는 패키지의 라이선스는 [기술 구조](architecture.md)에 있습니다.
 
 ## 정할 것
 

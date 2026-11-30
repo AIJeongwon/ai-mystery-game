@@ -7,6 +7,7 @@ import { ACCESS_CODE } from "./config.js";
 export function whoIs(req) {
   const h = req.headers;
   const fwd = h["cf-connecting-ip"] || h["x-forwarded-for"] || h["x-real-ip"] || (h["cf-ray"] ? "tunnel" : "");
+  if (!fwd && process.env.CONTAINER_API === "1") return { remote: true, ip: req.socket.remoteAddress };
   if (!fwd) return { remote: false, ip: "local" };
   return { remote: true, ip: String(fwd).split(",")[0].trim().slice(0, 64) || "tunnel" };
 }

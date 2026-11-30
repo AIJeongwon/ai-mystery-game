@@ -16,7 +16,7 @@ try {
 }
 
 export const PORT = Number(process.env.PORT) || 5173;
-export const HOST = "127.0.0.1";
+export const HOST = process.env.CONTAINER_API === "1" ? "0.0.0.0" : "127.0.0.1";
 
 // LLM은 Claude Haiku 5.5 / effort low 하나만 쓴다. 요청으로는 바꿀 수 없다.
 export const MODEL = "claude-haiku-5-5";
