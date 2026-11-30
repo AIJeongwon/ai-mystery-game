@@ -39,7 +39,7 @@ export function makeHud(root) {
   const clock = el("div.s-clock");
   const question = el("div.s-question");
   const dot = el("div.s-dot");
-  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "마우스로 둘러본다"), el("span.held", el("kbd", "Esc"), "마우스를 놓는다"));
+  const lookHint = el("div.s-lookhint", el("span.free", el("kbd", "클릭"), "시점 이동", el("kbd", "W A S D"), "걷기"), el("span.held", el("kbd", "W A S D"), "걷기", el("kbd", "Esc"), "마우스 커서 표시"));
   const prompt = el("div.s-prompt.off");
   const caption = el("div.s-caption.off");
   const toasts = el("div.s-toasts");
@@ -50,7 +50,7 @@ export function makeHud(root) {
   const stats = el("div.s-stats.off");
   const tool = el("div.s-tool.off");
   const veil = el("div.s-veil");
-  const layer = el("div.s-hud", el("div.s-top", el("div.s-where", place, clock), question), dot, lookHint, prompt, caption, toasts, belt, sketch, bubble, tool, stats, flash, veil);
+  const layer = el("div.s-hud", el("div.s-vignette"), el("div.s-top", el("div.s-where", place, clock), question), dot, lookHint, prompt, caption, toasts, belt, sketch, bubble, tool, stats, flash, veil);
   root.append(layer);
 
   const hud = { layer, tool, busy: false };
@@ -68,14 +68,14 @@ export function makeHud(root) {
     }
   };
   let lastQ = "";
-  hud.setQuestion = (q, [have, total] = [0, 0]) => {
+  hud.setQuestion = (q, [have, total] = [0, 0], label = "지금의 물음") => {
     const key = `${q?.id}:${have}`;
     if (key === lastQ) return;
     const changed = !lastQ.startsWith(`${q?.id}:`);
     lastQ = key;
     question.replaceChildren();
     if (!q) return;
-    question.append(el("span.s-q-eyebrow", "지금의 물음"), el("span.s-q-text", q.text));
+    question.append(el("span.s-q-eyebrow", label), el("span.s-q-text", q.text));
     if (q.sub) question.append(el("span.s-q-sub", q.sub));
     if (total) question.append(el("span.s-q-dots", "●".repeat(have) + "○".repeat(total - have)));
     if (changed) {
@@ -91,7 +91,7 @@ export function makeHud(root) {
     prompt.dataset.k = key;
     prompt.replaceChildren(...(parts || []));
   };
-  hud.promptParts = (key, verb, label, extra) => [el("kbd", key), el("b", verb), el("span", label), extra ? el("em", extra) : null].filter(Boolean);
+  hud.promptParts = (key, verb, label, extra) => [el("kbd", key), el("span", label), el("b", verb), extra ? el("em", extra) : null].filter(Boolean);
   hud.setDot = (mode) => (dot.dataset.mode = mode || "");
 
   // ── 살펴보기 문장: 한 줄씩, 누르면 다음 ──
@@ -133,7 +133,7 @@ export function makeHud(root) {
     const t = el(`div.s-toast.evidence${note ? ".note" : ""}`,
       photo ? el("img", { src: photo, alt: "" }) : null,
       el("span.s-ev-no", id),
-      el("div", el("b", ev.title), el("small", note ? "추론 · 증거판에 쪽지가 붙었다" : `${ev.kind} · 수첩에 적고 판에 꽂았다`)));
+      el("div", el("b", ev.title), el("small", note ? "추론 · 증거판에 쪽지를 붙였습니다" : hud.plain ? `${ev.kind} · 수첩에 기록됨` : `${ev.kind} · 수첩과 증거판에 기록됨`)));
     toasts.append(t);
     setTimeout(() => {
       const to = belt.querySelector('[data-k="board"]')?.getBoundingClientRect(), from = t.getBoundingClientRect();
@@ -154,6 +154,28 @@ export function makeHud(root) {
     sketch.classList.remove("off");
     await sleep(5200);
     sketch.classList.add("off");
+  };
+
+  // 도착 연출: 위아래 검은 띠, 곳과 시각, 현장 스케치. 돌려주는 함수를 부르면 걷힌다(fast: 바로).
+  hud.arrive = ({ place, title, clock, lines = [] }) => {
+    const region = place.includes(" · ") ? place.split(" · ")[0] : "";
+    const text = el("div.s-cine-lines", ...lines.map((l, i) => {
+      const p = el("p", l);
+      p.style.animationDelay = `${1.7 + i * 1.2}s`;
+      return p;
+    }));
+    const more = lines.length ? el("em.s-cine-more", "아무 키나 누르면 넘어갑니다") : "";
+    const cine = el("div.s-cine", el("div.s-cine-bar.top"), el("div.s-cine-bar.bot"), el("div.s-cine-card", el("small", region), el("b", title), el("i", clock), text, more));
+    layer.append(cine);
+    layer.classList.add("cine");
+    let gone = false;
+    return (fast = false) => {
+      if (gone) return;
+      gone = true;
+      layer.classList.remove("cine");
+      cine.classList.add(fast ? "cut" : "out");
+      setTimeout(() => cine.remove(), 1000);
+    };
   };
 
   // 인물의 한마디 (머리 위)
@@ -177,10 +199,11 @@ export function makeHud(root) {
     const link = (k, key, title, n, nudge) => el(`div.s-belt-item.dim.link${nudge ? ".nudge" : ""}`, { "data-k": k, onclick: () => hud.onBelt?.(k) }, el("kbd", key), title, n ? el("span.s-badge", String(n)) : null);
     belt.replaceChildren(...[
       ...items.map((it) => el(`div.s-belt-item${active === it.tool ? ".on" : ""}`, it.key ? el("kbd", it.key) : null, it.title)),
-      holding ? el("div.s-belt-item.holding", `들고 있다: ${holding}`) : null,
+      holding ? el("div.s-belt-item.holding", `사용 중: ${holding}`) : null,
       marks.bag === false ? null : el("div.s-belt-item.dim", el("kbd", "I"), "소지품"),
+      ...(marks.extra || []).map((x) => link(x.k, x.key, x.title, 0, false)),
       link("book", "Tab", "수첩", marks.book, false),
-      link("board", "B", "증거판", marks.board, marks.nudge),
+      link("board", "B", marks.boardLabel || "증거판", marks.board, marks.nudge),
     ].filter(Boolean));
   };
 
@@ -189,11 +212,15 @@ export function makeHud(root) {
     if (tool.dataset.k !== (kind || "")) {
       tool.dataset.k = kind || "";
       tool.className = `s-tool ${kind || "off"}`;
-      if (kind === "phone") tool.replaceChildren(el("div.s-phone-cam"), el("div.s-phone-bar", el("i"), "카메라 · 화면 가운데를 맞춘다"), el("div.s-phone-ring"));
+      if (kind === "phone") tool.replaceChildren(el("div.s-phone-cam"), el("div.s-phone-bar", el("i"), "카메라 · 대상을 화면 가운데에 맞추세요"), el("div.s-phone-ring"));
+      else if (kind === "lens") tool.replaceChildren(el("div.s-lens", el("div.s-lens-view"), el("div.s-lens-ring"), el("small", "견본 렌즈 · NIR")), el("div.s-phone-bar", el("i"), "견본 렌즈 · 대상을 화면 가운데에 맞추세요"));
       else if (kind === "pen") tool.replaceChildren(el("div.s-pen", el("div.s-pen-lens", el("div.s-pen-digit")), el("small", "왼쪽 알 너머로 본 펜 · 뚜껑을 위로")));
       else tool.replaceChildren();
     }
-    if (kind === "phone") {
+    if (kind === "lens") {
+      tool.querySelector(".s-lens-ring").style.setProperty("--p", String(info.progress || 0));
+      tool.classList.toggle("found", Boolean(info.found));
+    } else if (kind === "phone") {
       tool.querySelector(".s-phone-ring").style.setProperty("--p", String(info.progress || 0));
       tool.classList.toggle("found", Boolean(info.found));
     } else if (kind === "pen") {
@@ -204,6 +231,16 @@ export function makeHud(root) {
   };
   // 휴대폰 화면이 차지하는 자리 (캔버스 좌표). 엔진이 여기에 두 번째 시점을 그린다.
   hud.phoneRect = () => tool.querySelector(".s-phone-cam")?.getBoundingClientRect() || null;
+  hud.toolRect = () => tool.querySelector(".s-phone-cam, .s-lens-view")?.getBoundingClientRect() || null;
+  // 재현 장면의 화면 효과: 방범 카메라("cctv"), 렌즈 너머("lens"). 한쪽 구석에 시각을 적는다.
+  const fxClock = el("div.s-fx-clock");
+  layer.append(el("div.s-fx"), fxClock);
+  hud.setScene = (on) => (layer.dataset.scene = on ? "1" : ""); // 장면이 도는 동안에는 물음과 허리띠를 거둔다
+  hud.setFx = (kind, clockText) => {
+    root.dataset.fx = kind || "";
+    fxClock.textContent = clockText || "";
+    fxClock.classList.toggle("on", Boolean(clockText));
+  };
 
   hud.setStats = (text) => {
     stats.classList.toggle("off", !text);
@@ -222,11 +259,25 @@ export function makeHud(root) {
 // 고르기: 둘 가운데 하나. 돌려주는 값은 고른 option.
 export function choose(root, { prompt, options }) {
   return new Promise((resolve) => {
+    // 그만두는 선택지(id가 없는 것)가 있으면 Esc가 그것을 고른다. 엔진의 Esc 처리(든 도구를 내린다)보다 먼저 받는다.
+    const cancel = options.find((o) => o.id == null);
+    const pick = (o) => {
+      window.removeEventListener("keydown", onKey, true);
+      box.remove();
+      resolve(o);
+    };
+    const onKey = (e) => {
+      if (e.code !== "Escape" || !cancel) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pick(cancel);
+    };
     const box = el("div.s-choice",
       el("div.s-choice-card",
         el("h3", prompt),
-        options.map((o) => el("button.s-choice-opt", { onclick: () => { box.remove(); resolve(o); } }, el("b", o.label), el("span", o.sub || ""))),
+        options.map((o) => el("button.s-choice-opt", { onclick: () => pick(o) }, el("b", o.label), el("span", o.sub || (o === cancel ? "Esc" : "")))),
       ));
     root.append(box);
+    window.addEventListener("keydown", onKey, true);
   });
 }

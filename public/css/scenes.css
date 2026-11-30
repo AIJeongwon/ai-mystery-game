@@ -4,6 +4,7 @@
 #screen-title { background: #05070b; overflow: hidden; }
 .title-bg { position: absolute; inset: -3%; background: url(/assets/bg/title.jpg) center / cover no-repeat; animation: kenburns 50s ease-in-out infinite alternate; }
 @keyframes kenburns { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.07) translate(-1.5%, -1%); } }
+.title-rain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
 .title-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 7, 11, 0.94) 0%, rgba(5, 7, 11, 0.72) 34%, rgba(5, 7, 11, 0.1) 66%), linear-gradient(0deg, rgba(5, 7, 11, 0.85), transparent 30%); }
 .title-box { position: absolute; left: 7vw; top: 50%; transform: translateY(-52%); width: min(430px, 86vw); display: flex; flex-direction: column; align-items: flex-start; }
 .title-seal { color: var(--red); transform: rotate(-6deg); margin-bottom: 14px; filter: drop-shadow(0 0 22px rgba(226, 69, 47, 0.45)); animation: sealin 0.9s var(--ease) both; }

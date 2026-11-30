@@ -38,12 +38,13 @@ export function makeFrame({ root, kind, title, sub, prompt, def, st, save = () =
 
   const clockEl = el("span.p-clock");
   const chipN = el("span.p-chip-n");
-  const chip = el("button.p-chip", { title: "증거판으로 간다 (B)", onclick: () => close("board") }, el("i"), "증거판", chipN);
-  const promptEl = el("div.p-prompt", el("em", "찾을 것"), el("b", prompt || ""));
+  const boardName = def.report?.title || "증거판"; // 채점하지 않는 사건에는 증거판 대신 추리 노트가 있다
+  const chip = el("button.p-chip", { title: `${boardName} 열기 (B)`, onclick: () => close("board") }, el("i"), boardName, chipN);
+  const promptEl = el("div.p-prompt", el("em", def.report ? "기록" : "찾을 것"), el("b", prompt || ""));
   const bar = el("div.p-bar",
     el("div.p-title", el("b", title), el("span", sub || "")),
     promptEl,
-    el("div.p-bar-right", clockEl, chip, el("button.p-close", { onclick: () => close() }, "덮는다", el("kbd", "Esc"))));
+    el("div.p-bar-right", clockEl, chip, el("button.p-close", { onclick: () => close() }, "닫기", el("kbd", "Esc"))));
   const body = el("div.p-body");
   const slips = el("div.p-slips");
   const gains = el("div.p-gains");
@@ -70,10 +71,16 @@ export function makeFrame({ root, kind, title, sub, prompt, def, st, save = () =
     setTimeout(() => s.remove(), ms + 400);
     return s;
   };
+  // 내 메모를 적었다 (맞는지 틀리는지는 말하지 않는다)
+  frame.noted = (text) => {
+    sfx.pencil?.(0.5);
+    frame.slip(text, "note", 3600);
+    save();
+  };
   frame.miss = (res) => {
     sfx.wrong();
     frame.slip(res.text, "miss", 5200);
-    if (res.hint) setTimeout(() => frame.slip("수첩의 '물음'에 실마리가 하나 적혔다.", "hint", 4200), 700);
+    if (res.hint) setTimeout(() => frame.slip(`수첩의 '${def.wording?.tab || "물음"}'에 실마리가 하나 적혔다.`, "hint", 4200), 700);
     save();
   };
   // 찾은 것이 카드가 되는 순간: 가운데에 한 장이 놓였다가 증거판 쪽으로 날아간다
@@ -83,7 +90,7 @@ export function makeFrame({ root, kind, title, sub, prompt, def, st, save = () =
       const ev = def.evidence[id] || { title: id, kind: "" };
       const note = ev.kind === "추론";
       const card = el(`div.p-gain${note ? ".note" : ""}`, { style: { animationDelay: `${i * 180}ms` } },
-        el("i.p-gain-pin"), el("em", id), el("b", ev.title), el("p", ev.text || ""), el("small", note ? "쪽지가 됐다 · 증거판에 붙였다" : "카드가 됐다 · 증거판에 꽂았다"));
+        el("i.p-gain-pin"), el("em", id), el("b", ev.title), el("p", ev.text || ""), el("small", def.report ? "수첩에 저장됨" : note ? "쪽지 생성 · 증거판에 첨부됨" : "카드 생성 · 증거판에 추가됨"));
       gains.append(card);
       setTimeout(() => card.classList.add("fly"), 2600 + i * 180);
       setTimeout(() => {

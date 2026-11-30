@@ -29,6 +29,9 @@ export function newSiteState(def) {
     // 증거판 (site/reason.js): 카드 자리, 이은 선, 틀린 횟수, 시간 띠, 빈칸 추리
     board: { pos: { ...(def.start.board || {}) }, links: { ...(def.start.links || {}) }, more: [], wrong: {}, strip: [], ded: {}, seen: [] },
     book: { seen: {} }, // 수첩에서 이미 읽은 것 (새로 적힌 줄을 가려낸다)
+    memo: {}, //       카드 id → { 열쇠: 내가 적어 둔 줄 } (기록에서 짚고 센 것. 게임은 맞는지 말하지 않는다)
+    report: { answers: {}, sent: false }, // 마지막 추리: 의문 id → { text, cards:[..] } (site/verdict.js)
+    verdict: null, //  낸 추리의 평가 (한 번만 받는다)
   };
 }
 
@@ -68,6 +71,7 @@ export function lockOpen(lock, st) {
   if (lock.items && !lock.items.every((id) => st.items.includes(id))) return false;
   if ("holding" in lock && st.holding !== lock.holding) return false;
   if (lock.talked && !(st.npc[lock.talked]?.turns > 0)) return false;
+  if (lock.shown && !lock.shown.every((n) => st.nodes?.[n])) return false; // 지금 세워 둔 것(노드)
   if (lock.hour) {
     const h = hourOf(st.minute);
     if (h < lock.hour[0] || h >= lock.hour[1]) return false;
@@ -86,8 +90,20 @@ export function spotStatus(spot, st) {
   return st.seen[spot.id] ? "done" : "open";
 }
 
+// ── 숨은 빛과 숨은 조사점 ──
+// def.ir: [{ id, node, when }] — 맨눈에는 보이지 않는 빛. when이 맞는 동안 켜져 있다.
+// blocked: 그 조건이 맞는 동안은 무엇인가에 가려 보이지 않는다.
+export const irOn = (src, st) => lockOpen(src.when, st) && !(src.blocked && lockOpen(src.blocked, st));
+export const irLit = (def, st) => (Array.isArray(def.ir) ? def.ir : []).filter((s) => irOn(s, st)).map((s) => s.id);
+// 숨은 조사점(secret)은 표시도 이름도 없다. 맞는 도구를 들고, 그 빛이 켜져 있을 때만 일어난다. (겨누는 것은 엔진이 본다)
+export function scanReady(def, st, spot, tool) {
+  if (spot.kind !== "scan" || !(spot.tool === tool || spot.tools?.includes(tool))) return false;
+  if (!st.items.includes(tool) || spotStatus(spot, st) !== "open") return false;
+  return !spot.source || irLit(def, st).includes(spot.source);
+}
+
 // ── 얻기 ──
-// effect: { evidence:[..], flags:[..], unflag:[..], items:[..], drop:[..], show:[..], hide:[..], holding:"x"|null, minutes:n }
+// effect: { evidence:[..], flags:[..], unflag:[..], items:[..], drop:[..], show:[..], hide:[..], holding:"x"|null, minutes:n, memo:{ 카드: { 열쇠: 줄 } } }
 // 돌려주는 값: 새로 얻은 것 { evidence:[..], items:[..] }
 export function apply(st, effect = {}) {
   const fresh = { evidence: [], items: [] };
@@ -109,9 +125,26 @@ export function apply(st, effect = {}) {
   for (const n of effect.show || []) st.nodes[n] = true;
   for (const n of effect.hide || []) st.nodes[n] = false;
   if ("holding" in effect) st.holding = effect.holding;
+  for (const [card, lines] of Object.entries(effect.memo || {})) for (const [key, text] of Object.entries(lines)) setMemo(st, card, key, text);
   if (effect.minutes) st.minute += effect.minutes;
   if (effect.until != null) st.minute = Math.max(st.minute, effect.until); // 그 시각까지 기다린다
   return fresh;
+}
+
+// ── 내 메모 ──
+// 기록에서 내가 짚고 센 것을 카드에 적어 둔다. 맞는지 틀리는지는 따지지 않는다. text가 비면 그 줄을 지운다.
+export function setMemo(st, card, key, text) {
+  const m = ((st.memo ||= {})[card] ||= {});
+  if (text) m[key] = String(text);
+  else delete m[key];
+  if (!Object.keys(m).length) delete st.memo[card];
+}
+export const memoLines = (st, card) => Object.values(st.memo?.[card] || {});
+// 카드를 내 메모와 함께 본다 (수첩, 추리 노트, 대화에서 내밀 때, 마지막 평가)
+export function viewCard(def, st, id) {
+  const ev = def.evidence?.[id];
+  if (!ev) return null;
+  return { id, ...ev, memo: memoLines(st, id) };
 }
 
 export function useSpot(st, spot) {
@@ -174,6 +207,30 @@ export function canSay(fact, ctx) {
 export function sayable(npc, ctx) {
   return npc.facts.filter((f) => canSay(f, ctx));
 }
+// 내민 증거가 규칙에 꼭 맞는데 아직 하지 않은 말. 모델이 그 말을 놓쳤을 때 규칙이 대신 말하게 한다 (단서의 판정은 규칙).
+export function dueByShown(npc, ctx) {
+  if (!ctx.shown?.length) return null;
+  return npc.facts.find((f) => !ctx.said.includes(f.id) && (f.rule || []).some((r) => r.shown && ruleMatches(r, ctx))) || null;
+}
+// 물은 말이 `must`로 적어 둔 규칙에 맞는데 아직 하지 않은 말. 맞게 물었는데 모델이 그 말을 꺼내지 않으면(또는 말하고도 표시하지 않으면) 규칙이 대신 말한다.
+// must는 진행이 걸린 관문에만 적는다. 낱말만 맞는다고 모델의 답을 바꾸면 묻지 않은 말이 튀어나온다.
+export function dueByAsk(npc, ctx) {
+  if (!ctx.text) return null;
+  return npc.facts.find((f) => !ctx.said.includes(f.id) && (f.rule || []).some((r) => r.must && r.ask && ruleMatches(r, ctx))) || null;
+}
+// 모델이 어떤 사실을 말하고도 표시하지 않은 것. 사실에 적어 둔 낱말 묶음(mark)이 말 속에 다 있고, 지금 할 수 있는 말이면 한 것으로 친다.
+// 말은 바꾸지 않는다. 카드만 제대로 적힌다.
+export function heardIn(npc, ctx, speech) {
+  const s = String(speech || "");
+  return npc.facts.filter((f) => f.mark && !ctx.said.includes(f.id) && canSay(f, ctx) && f.mark.every((g) => g.some((w) => s.includes(w))));
+}
+// 모델이 새로 말했다고 표시했는데 말 속에 그 내용이 없는 사실이 있으면(낱말 묶음 mark로 본다), 새로 밝힌 것들을 적어 둔 말로 한다.
+// 카드는 적어 둔 말을 그대로 옮겨 적으므로, 하지 않은 말(아직 나오지 않은 이름 따위)이 카드로 먼저 적히지 않게 한다.
+export function sayAsMarked(npc, said, out) {
+  const fresh = out.revealed.filter((id) => !said.includes(id)).map((id) => npc.facts.find((f) => f.id === id)).filter(Boolean);
+  const missing = fresh.some((f) => f.mark && !f.mark.every((g) => g.some((w) => out.speech.includes(w))));
+  return missing ? { ...out, speech: fresh.map((f) => f.say || f.text).join(" ") } : out;
+}
 // 모델의 답을 검증한다. 말할 수 없는 사실을 밝혔으면 통째로 버린다.
 export function acceptNpcReply(npc, ctx, data) {
   if (!data || typeof data.speech !== "string" || !Array.isArray(data.revealed)) return null;
@@ -212,6 +269,7 @@ export function loadSite(def) {
     out.board = { ...base.board, ...(st.board || {}) };
     out.board.links = { ...base.board.links, ...(st.board?.links || {}) };
     out.board.pos = { ...base.board.pos, ...(st.board?.pos || {}) };
+    out.report = { ...base.report, ...(st.report || {}) };
     return out;
   } catch {
     return null;

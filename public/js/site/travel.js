@@ -74,6 +74,52 @@ function drawGround(g, r) {
   g.append(n);
 }
 
+// 서울 북동쪽의 뼈대 (def.ground: "north"): 한강은 아래로 지나고, 중랑천이 북쪽에서 내려와 강으로 든다.
+// 개천 동쪽이 노원이다. 실제 지명만 쓴다.
+function drawGroundNorth(g, r) {
+  const north = [[-10, 548], [90, 540], [200, 534], [310, 540], [420, 552], [520, 560], [620, 552], [720, 540], [820, 546], [910, 556]];
+  const south = north.map(([x, y], i) => [x, y + 58 + Math.sin(i * 1.7) * 6]).reverse();
+  const nd = wobble(north, r, 2.4), sd = wobble(south, r, 2.4);
+  g.append(svg("path", { d: `${nd} L${south[0][0]} ${south[0][1].toFixed(1)} ${sd.slice(sd.indexOf(" C"))} Z`, class: "tv-water" }));
+  for (let i = 0; i < 18; i++) {
+    const x = lerp(20, 880, r()), y = 572 + (r() - 0.5) * 30, w = 14 + r() * 22;
+    g.append(svg("path", { d: `M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} ${(-3 + r() * 2).toFixed(1)} ${w.toFixed(0)} ${(r() * 2).toFixed(1)}`, class: "tv-ripple" }));
+  }
+  g.append(svg("path", { d: nd, class: "tv-bank" }), svg("path", { d: sd, class: "tv-bank" }));
+  // 중랑천: 북쪽에서 내려와 강으로 든다
+  g.append(svg("path", { d: wobble([[498, -10], [506, 70], [492, 150], [500, 230], [486, 310], [498, 390], [512, 470], [528, 556]], r, 3), class: "tv-stream" }));
+  // 개천을 건너는 다리 둘
+  for (const [x, y] of [[496, 262], [492, 356]]) {
+    g.append(svg("path", { d: wobble(along([x - 22, y + 5], [x + 22, y - 5], 2), r, 1), class: "tv-bridge" }));
+    for (let i = 1; i < 4; i++) g.append(svg("path", { d: `M${(x - 22 + i * 11 - 2).toFixed(1)} ${(y + 5 - i * 2.5 - 5).toFixed(1)} l4 10`, class: "tv-tie" }));
+  }
+  // 큰길: 연필로 흐리게
+  for (const road of [
+    [[40, 420], [196, 468], [330, 430], [474, 361]], [[474, 361], [596, 382], [760, 400], [890, 380]], [[474, 267], [640, 250], [780, 236], [890, 250]],
+    [[620, 30], [650, 140], [640, 250], [606, 382], [590, 520]], [[706, 176], [760, 110], [800, 30]], [[120, 60], [260, 180], [380, 290], [474, 267]], [[196, 468], [150, 330], [130, 200]],
+  ]) g.append(svg("path", { d: wobble(road.flatMap((p, i) => (i ? along(road[i - 1], p, 3).slice(1) : [p])), r, 2.4), class: "tv-road" }));
+  // 지명
+  g.append(svg("text", { x: 150, y: 584, class: "tv-name water", transform: "rotate(1 150 584)" }, "한  강"));
+  g.append(svg("text", { x: 518, y: 120, class: "tv-name small water", transform: "rotate(86 518 120)" }, "중랑천"));
+  g.append(svg("text", { x: 90, y: 400, class: "tv-name area" }, "중구"));
+  g.append(svg("text", { x: 800, y: 150, class: "tv-name area" }, "노원"));
+  g.append(svg("text", { x: 668, y: 300, class: "tv-name small" }, "중계동"));
+  g.append(svg("text", { x: 640, y: 432, class: "tv-name small" }, "공릉동"));
+  const n = svg("g", { transform: "translate(826 480)", class: "tv-north" });
+  n.append(svg("path", { d: "M0 22 L0 -20 M-7 -9 L0 -22 L7 -9" }), svg("text", { x: 0, y: -28 }, "N"));
+  g.append(n);
+}
+// 개천을 건너는 길은 가까운 다리를 지난다
+function routePointsNorth(a, b) {
+  const side = (p) => p[0] < 496;
+  if (side(a) === side(b)) return along(a, b, 4);
+  const [w, e] = side(a) ? [a, b] : [b, a];
+  const bridge = e[1] < 310 ? [[474, 267], [518, 257]] : [[470, 361], [514, 351]];
+  const pts = [...along(w, bridge[0], 4), ...along(bridge[1], e, 2)];
+  return side(a) ? pts : pts.reverse();
+}
+const GROUNDS = { north: { draw: drawGroundNorth, route: routePointsNorth } };
+
 // 지금 있는 곳에서 그곳까지: 강을 건너는 길은 다리를 지난다
 function routePoints(a, b) {
   const crosses = (a[1] < 270) !== (b[1] < 270);
@@ -93,18 +139,19 @@ export function openTravel({ root, def, st }) {
 
   const art = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "tv-map", role: "img", "aria-label": "약도" });
   const ground = svg("g", { class: "tv-ground" });
-  drawGround(ground, r);
+  const land = GROUNDS[def.ground] || { draw: drawGround, route: routePoints };
+  land.draw(ground, r);
   const routes = svg("g", { class: "tv-routes" });
   const pins = svg("g", { class: "tv-pins" });
   art.append(ground, routes, pins);
 
   const info = el("div.tv-info");
   const say = (p) => {
-    if (!p) return info.replaceChildren(el("span.tv-dim", places.length > 1 ? "갈 곳을 고른다." : "아직 갈 곳을 모른다. 먼저 이곳에서 알아볼 것이 있다."));
-    if (p.here) return info.replaceChildren(el("b", p.name), el("span", " · 지금 여기 있다."));
+    if (!p) return info.replaceChildren(el("span.tv-dim", places.length > 1 ? "이동할 장소를 선택하세요." : "아직 이동할 수 있는 장소가 없습니다. 먼저 이곳을 조사하세요."));
+    if (p.here) return info.replaceChildren(el("b", p.name), el("span", " · 현재 위치"));
     const arrive = st.minute + p.minutes;
     const late = deadline && arrive >= deadline.at;
-    info.replaceChildren(...[el("b", p.name), el("span", ` · ${p.sub || ""}`), el("span.tv-time", `${span(p.minutes)} 걸린다 → ${fmtClock(arrive)}`), late && el("span.tv-late", "늦는다")].filter(Boolean));
+    info.replaceChildren(...[el("b", p.name), el("span", ` · ${p.sub || ""}`), el("span.tv-time", `${span(p.minutes)} 소요 → ${fmtClock(arrive)} 도착`), late && el("span.tv-late", "지각")].filter(Boolean));
   };
 
   const entries = places.map((p, i) => {
@@ -116,7 +163,7 @@ export function openTravel({ root, def, st }) {
     if (p.here) g.append(svg("path", { d: ring(16, rnd(`${p.id}h`), 1.3), class: "tv-ring" }));
     const tx = left ? -20 : 20;
     g.append(svg("text", { x: tx, y: -2, class: "tv-label", "text-anchor": left ? "end" : "start" }, p.name));
-    g.append(svg("text", { x: tx, y: 15, class: "tv-sub", "text-anchor": left ? "end" : "start" }, p.here ? "지금 여기" : `${p.sub || ""}`));
+    g.append(svg("text", { x: tx, y: 15, class: "tv-sub", "text-anchor": left ? "end" : "start" }, p.here ? "현재 위치" : `${p.sub || ""}`));
     // 그곳에 대해 적어 둔 것 (누가 몇 시에 온다)
     const notes = (p.notes || []).filter((n) => lockOpen(n.when, st));
     notes.forEach((n, k) => g.append(svg("text", { x: tx, y: 33 + k * 16, class: "tv-note", "text-anchor": left ? "end" : "start" }, `※ ${n.text}`)));
@@ -125,7 +172,7 @@ export function openTravel({ root, def, st }) {
     // 길: 지금 있는 곳에서 그곳까지
     let path = null, tag = null;
     if (here && !p.here) {
-      const pts = routePoints(here.at, p.at);
+      const pts = land.route(here.at, p.at);
       path = svg("path", { d: wobble(pts, rnd(`${here.id}>${p.id}`), 2.6), class: "tv-route", pathLength: 100 });
       const mid = pts[Math.floor(pts.length / 2)];
       tag = svg("g", { class: "tv-tag", transform: `translate(${mid[0].toFixed(0)} ${(mid[1] - 14).toFixed(0)}) rotate(${((r() - 0.5) * 6).toFixed(1)})` });
@@ -150,13 +197,14 @@ export function openTravel({ root, def, st }) {
     return { p, g, path, tag, on };
   });
 
+  const clockEl = el("span.tv-clock", fmtClock(st.minute));
   const sheet = el("div.tv-sheet",
-    el("div.tv-head", el("h2", "어디로 가나"), el("span.tv-clock", fmtClock(st.minute))),
+    el("div.tv-head", el("h2", "이동할 장소"), clockEl),
     art,
     el("div.tv-foot", info,
       // 본 게임의 지도로 나간다 (세계지도 → 국가 지도 → 사건 → 현장의 거꾸로). 현장의 진행은 저장돼 있다.
-      el("a.tv-out", { href: "/?resume", title: "취재를 잠시 멈추고 세계지도로 나간다. 지금까지 한 것은 저장돼 있다." }, "세계지도로 나간다"),
-      el("button.tv-stay", { type: "button", onclick: () => close(null) }, here ? `${here.name}에 남는다` : "닫는다", el("kbd", "Esc"))),
+      el("a.tv-out", { href: "/?resume", title: "취재를 잠시 멈추고 세계지도로 나갑니다. 지금까지의 진행은 저장되어 있습니다." }, "세계지도로 나가기"),
+      el("button.tv-stay", { type: "button", onclick: () => close(null) }, here ? `${here.name}에 남기` : "닫기", el("kbd", "Esc"))),
   );
   const layer = el("div.tv-layer", { role: "dialog", "aria-label": "약도" }, sheet);
 
@@ -170,17 +218,34 @@ export function openTravel({ root, def, st }) {
       done(pick);
     }, pick ? 80 : 240);
   }
-  // 고른다: 연필이 길을 따라 긋고, 그동안 화면이 어두워질 채비를 한다
+  // 고른다: 연필이 길을 따라 긋고, 그 끝을 따라 표시가 움직이며 시계가 도착할 시각까지 흐른다
   function go(id) {
     const e = entries.find((x) => x.p.id === id);
     if (!e || e.p.here || going || closed) return false;
     e.on();
     going = true;
     sheet.classList.add("going");
-    e.path?.classList.add("drawn");
     e.g.classList.add("picked");
     sfx.pencil?.(0.7);
-    setTimeout(() => close(id), 820);
+    const dur = !e.path || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 1500 + Math.min(700, e.p.minutes * 12);
+    if (e.path && dur) {
+      const len = e.path.getTotalLength(), from = st.minute, t0 = performance.now();
+      const runner = svg("g", { class: "tv-runner" });
+      runner.append(svg("circle", { r: 11, class: "tv-runner-ring" }), svg("circle", { r: 5.2, class: "tv-runner-dot" }));
+      routes.append(runner);
+      e.path.classList.add("run");
+      clockEl.classList.add("run");
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / dur), k = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+        const pt = e.path.getPointAtLength(len * k);
+        e.path.style.strokeDashoffset = String(100 * (1 - k));
+        runner.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+        clockEl.textContent = fmtClock(Math.round(from + e.p.minutes * k));
+        if (u < 1 && !closed) requestAnimationFrame(step);
+      };
+      step(t0);
+    } else e.path?.classList.add("drawn");
+    setTimeout(() => close(id), dur ? dur + 420 : 820);
     return true;
   }
   function onKey(e) {

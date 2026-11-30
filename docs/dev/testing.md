@@ -1,86 +1,52 @@
 # 검증
 
-고친 뒤에는 `npm run check`를 돌립니다. 자동 검사는 모두 LLM 없이(규칙 모드로) 돌기 때문에 API 키가 필요 없습니다.
+코드나 데이터를 수정한 뒤에는 `npm run check`를 실행합니다. 자동 검사는 모두 LLM을 호출하지 않고 오프라인(규칙 모드)으로 실행됩니다.
 
 ## 검사 명령
 
-| 명령 | 하는 일 | 키 |
+| 명령 | 용도 | API 키 |
 |---|---|---|
-| `npm run check` | 아래 셋을 차례로 실행 | 없음 |
-| `npm run lint` | ESLint. 가져오기 누락(`no-undef`), 겹친 열쇠, 안 쓰는 변수. 형식은 보지 않음 | 없음 |
-| `npm test` | 시험 61종(알려진 문제 1종 포함) | 없음 |
-| `npm run regress` | 회귀 지문을 기준선과 견줌 | 없음 |
-| `node tools/balance.mjs 45` | 자동 플레이 봇으로 45일. 오류 없이 끝나는지와 경제 곡선 | 없음 |
-| `node tools/share-check.mjs` | 접속 코드·한도·파일 보호 19항목 ([서버와 공유](server.md)) | 필요 (열 번쯤 호출) |
-| `node tools/probe.mjs` | 켜져 있는 서버의 LLM 중계가 응답하는지 | 필요 |
+| `npm run check` | `lint` → `test` → `regress` 순차 실행 | 불필요 |
+| `npm run lint` | ESLint 정적 분석 (`no-undef`, 중복 키, 미사용 변수) | 불필요 |
+| `npm test` | 자동 테스트 181건 실행 (`tests/*.test.mjs`) | 불필요 |
+| `npm run test:http` | 서버 HTTP 테스트 10건 실행 (`tests/http/*.test.mjs`) | 불필요 |
+| `npm run regress` | 시뮬레이션 회귀 지문 비교 (`tests/fixtures/regression-baseline.json`) | 불필요 |
+| `node tools/share-check.mjs` | 외부 접속 코드·한도·파일 보호 19항목 점검 ([서버와 공유](server.md)) | 필요 |
+| `node tools/probe.mjs` | 실행 중인 서버의 실제 LLM 응답 형식 확인 | 필요 |
 
-## 시험 파일 (`tests/`)
+- `npm test`는 Node 22+ 호환을 위해 `"tests/*.test.mjs"` 글롭 패턴을 사용합니다.
+- 회귀 지문이 의도한 규칙·데이터 변경으로 달라졌다면 `node tools/regression.mjs --update`로 기준선을 갱신하고 PR에 사유를 적습니다.
 
-| 파일 | 수 | 확인하는 것 |
+## 주요 테스트 (`tests/`)
+
+| 영역 | 파일 | 확인 내용 |
 |---|---|---|
-| `world.test.mjs` | 1 | 세계가 사흘 동안 오류 없이 돌고 사건이 생긴다 |
-| `press.test.mjs` | 3 | 취재 → 발행 → 조회수·수익 / 증언은 현장 취재로 얻어지지 않는다 / 이동과 저장 왕복 |
-| `canon.test.mjs` | 8 | 문장 적용·환원·바램, 의제 변화량의 정확한 취소와 저장 왕복, 모든 각인의 실제 구매 경로, 세계 범위·세기 5의 발행 비용 |
-| `campaign.test.mjs` | 6 | 등록된 모든 장의 비트·증거·추리·무대·수수께끼·그림 파일이 맞물린다 / 제1장의 문장과 환원 |
-| `content.test.mjs` | 6 | 사건 유형의 형식과 규칙 서사 틀 / 일정·의제 / 행위자·언론사 / 도시·이름·초상 / 성장 체계 / (`todo`) 영향 항목을 엔진이 모두 반영한다 |
-| `llm-tasks.test.mjs` | 2 | 클라이언트와 서버의 작업 목록이 같다 / 작업마다 요청의 이름·출력 상한·스키마 형식 |
-| `modules.test.mjs` | 2 | 클라이언트 모듈이 모두 불러와진다(없는 내보내기를 가져오지 않는다) |
-| `countries.test.mjs` | 3 | 지형과 데이터의 연결 / 필드와 값 범위 / 수도 좌표가 그 나라 안에 있다 |
-| `save.test.mjs` | 7 | 손상 저장 거부, 기존 저장 보존, 추가 필드 호환, 자정을 넘긴 행동의 완료 후 자동 저장 |
-| `settlement.test.mjs` | 2 | 기타 수입을 포함한 순이익과 기존 장부 호환 |
-| `access.test.mjs` | 4 | 상태 조회의 실패 횟수 보존, 실제 인증 오류 8회 잠금, 코드 없음, 다른 코드 반복 대입 제한 |
-| `client-safety.test.mjs` | 3 | 지도 HTML 이스케이프, 매체명 이스케이프, 관련 없는 근거로 규칙 증언을 얻지 못함 |
-| `disclosure.test.mjs` | 13 | 각본의 증언 차단·허용, 실제 증거 확인, 모델 입력 제한, 모델 응답 검증, 이전 저장의 공개 규칙 |
-| `growth.test.mjs` | 1 | 감식안 구매 잠금, 기존 단계 보존, 다른 역량의 정상 강화 |
+| **「부정행위」 3D 현장** | `one-question.test.mjs` (22) | 노드·블록아웃 정합성, 목표 단일화·정답 비노출, 기록 메모, 깜빡임 정렬, 숨은 IR 반응, 대화 공개 규칙, 추리 평가·최소 보장 점수·무고 지목, 오프라인 완주 |
+| **3D 진입·치트** | `nation.test.mjs` (6), `cheat.test.mjs` (6) | 한국·일본 시·도 경계, 사건 핀 정합성, 개요 스포일러 차단, 치트 단계 상태 재현 |
+| **3D 엔진·기록** | `site.test.mjs` (17), `prologue.test.mjs` (8), `records.test.mjs` (9) | 엔진 규칙, 이동·충돌, 대화 공개 조건, 기록 화면 판정 |
+| **LLM·서버 보안** | `llm-tasks.test.mjs` (2), `access.test.mjs` (5), `client-safety.test.mjs` (3), `modules.test.mjs` (2) | 작업 목록·스키마 일치, 코드 잠금·출처 검사, XSS 이스케이프, 모듈 임포트 무결성 |
+| **예전 방식 엔진** | `world`, `press`, `canon`, `campaign`, `content`, `countries`, `save`, `settlement`, `disclosure`, `growth` | 규칙 엔진·콘텐츠 정합성 (`event-impact`, `field-save` 포함. A-1·A-18은 원본 `develop`에서 해결되어 `todo`가 없음) |
 
-- `_helpers.mjs`의 `fresh(씨앗)`이 새 게임을 만들어 줍니다.
-- `todo` 1종은 알려진 문제([A-18](../roadmap/known-issues.md))를 적어 둔 것입니다. 실패해도 전체 결과를 막지 않습니다. 문제를 고치면 `todo` 표시를 떼어 계속 지키게 합니다.
-- 사건 유형·의제·행위자·장을 더했다면 `content`와 `campaign`이 형식과 "없는 것을 가리키는" 실수를 먼저 잡습니다.
-- 시험을 통과시키려고 범위를 줄이거나 기대값만 맞추지 않습니다.
+## 브라우저 수동 확인 방법
 
-## 회귀 지문
+화면 레이아웃, 포인터 잠금 조작감, 실제 LLM 응답 품질은 브라우저에서 직접 확인합니다.
 
-`tools/regression.mjs`는 정해진 씨앗과 정해진 행동(취재, 발행, 도장, 채용, 지국)으로 30일을 돌린 뒤 게임 상태 전체의 SHA-256을 `tests/fixtures/regression-baseline.json`과 견줍니다.
+### 진입 및 URL 옵션
+- `http://localhost:5173/?dev=1`: 타이틀을 건너뛰고 현장 취재 모드 세계지도로 진입
+- `http://localhost:5173/?resume`: 저장된 진행 상태로 복귀
+- `http://localhost:5173/site.html?case=onequestion&fresh`: 「부정행위」 처음부터 시작
+- `http://localhost:5173/site.html?case=onequestion&dev&stage=<단계>`: 지정 단계로 바로 이동
+  - 단계 목록: `start`, `taeyun`, `school`, `floor3`, `blink`, `still`, `lab`, `night`, `report`, `written`, `dark`
+  - 시연 시에는 `&dev=0`으로 한 번 열어 치트 패널을 비활성화합니다.
 
-- **구조만 바꾼 PR에서 지문이 달라지면 동작이 바뀐 것입니다.** 원인을 찾습니다.
-- 규칙·밸런스·데이터를 일부러 바꿨다면 달라지는 것이 정상입니다. `node tools/regression.mjs --update`로 기준선을 새로 적고 PR에 "지문이 바뀜"과 까닭을 적습니다.
+### 디버그 콘솔 API (`window.__site`)
+- 상태·정보: `__site.st`, `__site.info()`, `__site.ir()`, `__site.npcs()`
+- 이동·상호작용: `__site.tp(x, z)`, `__site.tick(초)`, `__site.look("<노드명>")`, `__site.use("<조사점>")`, `__site.travel()`, `__site.contacts()`
+- 도구·기록·추리 노트: `__site.tool("phone" | "lens")`, `__site.probe("web" | "stats" | "blink" | "still")`, `__site.book(탭)`, `__site.board()`, `__site.overlay()`, `__site.cine("replay")`
+- 주의: 백그라운드(비활성) 탭에서는 `requestAnimationFrame`과 CSS 애니메이션이 멈추므로 `__site.tick(초)`으로 프레임을 진행합니다.
 
-## 손으로 확인하는 것
+## 현재 미확인 범위
 
-화면의 배치·조작과 실제 LLM의 응답은 브라우저에서 직접 확인합니다. 자동 시험은 툴팁 문자열, 규칙 응답, 공개 조건 등 일부 로직을 확인합니다. PR의 "확인 방법"에 **자동 검사로 확인한 것과 실제 모델로 확인한 것을 구분해** 적습니다.
-
-| 방법 | 쓰임 |
-|---|---|
-| 주소에 `?dev=1` | 타이틀을 건너뛰고 고정 씨앗·고정 이름으로 시작 |
-| 주소에 `?dev=1&skip=1` | 프롤로그까지 건너뛰고 도장을 가진 채 시작 |
-| 콘솔 `__dev.G` | 게임 상태 |
-| 콘솔 `__dev.skip(분)` | 시간을 한꺼번에 보냄 |
-| 콘솔 `__dev.setSpeed(0~3)`, `__dev.emit(…)`, `__dev.showEvent(id)`, `__dev.saveGame()` | 속도, 이벤트 발생, 사건 열기, 저장 |
-| 콘솔 `await import("/js/sim/world.js")` | 어떤 모듈이든 불러 함수를 직접 써 봄 |
-| `GET /api/health` (내 PC) | LLM 작업별 호출 수와 오류 수 |
-
-실제 LLM으로 확인한 범위는 프롤로그 전체, 제1장의 서울·제네바 무대, 환원 두 가지, 이동, 같은 PC에서의 공유 접속입니다. 아직 확인하지 못한 것은 [알려진 문제](../roadmap/known-issues.md)의 B 항목에 있습니다: 제1장 리옹·나이로비·런던의 인터뷰(B-1), 긴 샌드박스 플레이(B-2), 소리(B-3), 다른 기기에서의 공유(B-4), 다른 브라우저(B-5), 비용과 지연(B-6), 판정의 한결같음(B-7), 긴 플레이의 세이브(B-8).
-
-## 알아 둘 점
-
-2026년 11월 15일 로컬 수정 검사: 자동 시험 58종 통과, 기존 `todo` 2종 유지, 린트 통과, 30일 회귀 지문 일치. 별도 엣지 창에서 지도 툴팁의 태그가 글자로 표시되는지, 감식안 버튼 잠금과 기존 단계 보존, 관련 없는 질문의 증언 차단과 정상 질문의 증언 확보를 확인했습니다. 고정 AI 응답에 금지된 사실 번호를 넣어 대사·수첩 반영이 모두 차단되는 것도 확인했습니다. 이 검사는 실제 API를 호출하지 않았으며, B-1·B-7의 실제 모델 검증을 대신하지 않습니다.
-
-HTML 처리 방식은 [MDN의 `innerHTML` 보안 설명](https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML)을 참고했습니다. 툴팁의 고정 태그는 유지하고 사건·사용자 문자열을 이스케이프합니다.
-
-- **탭이 가려지면 게임 시계가 멈춥니다.** `requestAnimationFrame`이 멈추기 때문입니다. 자동화 도구로 화면을 볼 때는 `__dev.skip(분)`으로 시간을 보냅니다.
-- **구조화 출력의 한계.** 스키마의 속성 수가 많으면(수십 개) API가 거절합니다. 속성 순서가 생성 순서이므로 대사·본문을 맨 앞에 둡니다. 사고를 켜면 사고가 출력 상한을 먼저 쓰므로 상한을 넉넉히 잡습니다([LLM 연출](../design/llm.md)).
-- **사건 서사 한 건에 10초쯤 걸립니다.** 그래서 미리 써서 쌓아 두는 방식입니다. 가만히 두어도 사건 연출 호출이 나갑니다.
-- `npm test`는 폴더가 아니라 `"tests/*.test.mjs"` 패턴으로 부릅니다(Node 24는 폴더 인자를 받지 않습니다). 새 시험 파일은 이 이름 규칙을 따릅니다.
-- 점검 도구(`share-check`, `guest-preview`)는 운영체제 임시 폴더에 작은 사용량 파일을 남깁니다.
-
-## 3D 현장 — 사다리 획득
-
-12시험실의 석고 가루와 사다리 자국을 증거판에서 연결하면, 배수정이 사다리를 빌려 옵니다. 카메라로 빛 신호를 찾는 과정은 사다리 획득의 필수 조건이 아닙니다. 토요일에 장치가 회수된 뒤에도 천장을 열어 남은 흔적으로 추리할 수 있습니다.
-
-`tests/site.test.mjs`에서 다음 경로를 규칙 모드로 확인합니다.
-
-- 토요일에 빛 신호 없이 사다리 획득 → 천장 조사 → 남은 흔적 확보 → 추리 완료.
-- 금요일에 사다리를 먼저 설치한 뒤 신호를 확인해도 사다리가 중복 표시되지 않음.
-- 이전 코드로 천장을 올려다보기까지만 진행한 저장을 불러와도 사다리를 획득할 수 있음.
-
-실제 3D 화면의 조작과 연출은 별도 확인이 필요합니다.
+- 발표 기기·타 브라우저·발표장 네트워크 환경에서의 실플레이 검증 ([알려진 문제](../roadmap/known-issues.md) C-3)
+- WebAudio 합성 사운드 청감 점검 (C-9)
+- 다중 기기 동시 공유 접속 및 실제 API 비용·지연 실측 (B-4~B-6)

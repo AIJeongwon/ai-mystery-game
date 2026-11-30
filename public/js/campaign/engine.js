@@ -73,7 +73,7 @@ function setObjective(b) {
   if (!b?.objective) c.objectives = [];
   else {
     const ob = typeof b.objective === "function" ? b.objective(G) : b.objective;
-    c.objectives = [{ chapter: ob.chapter ?? chapter().label, title: ob.title, hint: ob.hint ?? "", items: ob.items.map((it) => ({ id: it.id, text: typeof it.text === "function" ? it.text(G) : it.text, done: false })) }];
+    c.objectives = [{ chapter: ob.chapter ?? chapter().label, title: ob.title, hint: (typeof ob.hint === "function" ? ob.hint(G) : ob.hint) ?? "", items: ob.items.map((it) => ({ id: it.id, text: typeof it.text === "function" ? it.text(G) : it.text, done: false })) }];
   }
   emit("objective");
 }

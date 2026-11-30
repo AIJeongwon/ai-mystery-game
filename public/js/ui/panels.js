@@ -185,7 +185,7 @@ function openMenu() {
       h("div.card", h("div.kv", h("dt", "기자"), h("dd", G.meta.reporter), h("dt", "매체"), h("dd", G.meta.outlet), h("dt", "게임 시간"), h("dd", fmtDate(G.time.min)),
         h("dt", "LLM"), h("dd", llm.online ? `${llm.model} 연결됨` : "오프라인 (규칙 모드)"))),
       slider("sfx", "효과음"), slider("music", "배경 음악"),
-      h("button.btn.block", { onclick: () => { saveGame() ? toast("저장했다.", "good") : toast("저장에 실패했다.", "bad"); } }, icon("save", 15), "지금 저장"),
+      h("button.btn.block", { onclick: () => { saveGame() ? toast("저장했습니다.", "good") : toast("저장에 실패했습니다.", "bad"); } }, icon("save", 15), "지금 저장"),
       h("button.btn.block", {
         onclick: () => {
           try {

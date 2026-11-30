@@ -91,7 +91,7 @@ function ensure() {
   N.card = h("aside.nm-card");
   R.name = h("h2.nm-name");
   R.sub = h("div.nm-sub");
-  R.empty = h("div.nm-empty.hidden", "이 나라에서 들어온 사건은 아직 없다.");
+  R.empty = h("div.nm-empty.hidden", "이 나라에는 아직 접수된 사건이 없습니다.");
   R.place = h("div.nm-arrive-place");
   R.clock = h("div.nm-arrive-clock");
   N.veil = h("div.nm-veil", h("div.nm-arrive", h("div.nm-arrive-eyebrow", "현장"), R.place, h("i.nm-arrive-rule"), R.clock));
@@ -105,7 +105,7 @@ function ensure() {
         h("button", { title: "축소 (−)", onclick: () => zoomBy(1 / 1.6) }, icon("minus", 14)),
         h("button", { title: "나라 전체 보기", onclick: () => fly(fitView(Boolean(N.sel))) }, icon("home", 14)),
         h("button", { title: "확대 (+)", onclick: () => zoomBy(1.6) }, icon("plus", 14))),
-      h("span.nm-hint", "끌어서 옮기고, 휠로 확대한다")),
+      h("span.nm-hint", "드래그하여 이동하고, 휠로 확대·축소할 수 있습니다")),
     R.empty, N.card, N.veil);
   document.getElementById("screen-game").append(N.el);
   N.ctx = N.canvas.getContext("2d", { alpha: false });
@@ -289,7 +289,7 @@ function pick(sx, sy) {
 }
 function showTip(sx, sy, r) {
   const n = caseCount(r);
-  mount(N.tip, h("b", r.full), h("span", n ? `사건 ${n}건 · 눌러서 개요를 읽는다` : "들어온 사건이 없다"));
+  mount(N.tip, h("b", r.full), h("span", n ? `사건 ${n}건 · 클릭하여 개요 보기` : "접수된 사건 없음"));
   N.tip.classList.remove("hidden");
   N.tip.style.left = `${clamp(sx + 16, 8, N.w - N.tip.offsetWidth - 8)}px`;
   N.tip.style.top = `${clamp(sy + 18, 8, N.h - N.tip.offsetHeight - 8)}px`;
@@ -377,7 +377,7 @@ function buildPins() {
   for (const c of opts.cases) {
     const st = c.status || {};
     const el = h(`button.nm-pin${st.done ? ".done" : st.started ? ".going" : ""}`, { title: `${c.eyebrow} ${c.title}`, dataset: { id: c.id }, onclick: () => !N.busy && selectCase(c) },
-      h("span.nm-pin-tag", h("em", st.done ? "취재 끝" : st.started ? "취재 중" : "새 사건"), c.title),
+      h("span.nm-pin-tag", h("em", st.done ? "취재 완료" : st.started ? "취재 중" : "새 사건"), c.title),
       h("span.nm-pin-head", icon("case", 15)), h("i.nm-pin-ring"), h("i.nm-pin-ring.late"));
     N.pins.push({ el, b: geo.proj(c.at), c });
     kids.push(el);
@@ -388,19 +388,19 @@ function buildPins() {
 // ── 사건 개요 ──
 function renderCard(c) {
   const st = c.status || {};
-  const [chipText, chipCls] = st.done ? ["취재를 마쳤다", "green"] : st.started ? ["취재 중", "gold"] : ["새 사건", "red"];
+  const [chipText, chipCls] = st.done ? ["취재 완료", "green"] : st.started ? ["취재 중", "gold"] : ["새 사건", "red"];
   const row = (k, v) => [h("dt", k), h("dd", v)];
   mount(N.card,
     h("div.nm-card-top", h("span.eyebrow", "사건 개요"), h(`span.chip.${chipCls}`, chipText), h("button.nm-x", { title: "닫기 (Esc)", onclick: () => selectCase(null) }, icon("close", 16))),
     h("div.nm-card-eyebrow", c.eyebrow),
     h("h3.nm-card-title", c.title),
-    h("dl.nm-facts", row("곳", c.where), row("때", c.when), row("이동", c.travel)),
-    h("div.nm-outline", h("div.nm-outline-head", "알려진 것"), c.outline.map((t) => h("p", t))),
-    h("p.nm-note", "지도에서 알 수 있는 것은 여기까지다. 나머지는 현장에서 직접 보고 듣는다."),
-    h("div.nm-now", h("label", st.started ? "지금" : "처음 갈 곳"), h("b", st.started ? st.place || c.first.place : c.first.place), h("span", st.started ? st.clock || "" : c.first.clock)),
+    h("dl.nm-facts", row("장소", c.where), row("시점", c.when), row("이동", c.travel)),
+    h("div.nm-outline", h("div.nm-outline-head", "알려진 사실"), c.outline.map((t) => h("p", t))),
+    h("p.nm-note", "지도에서 확인할 수 있는 내용은 여기까지입니다. 나머지는 현장에서 직접 조사하세요."),
+    h("div.nm-now", h("label", st.started ? "현재 위치" : "첫 조사지"), h("b", st.started ? st.place || c.first.place : c.first.place), h("span", st.started ? st.clock || "" : c.first.clock)),
     h("div.nm-actions",
-      h("button.btn.primary.block.nm-go", { onclick: () => depart(c, false) }, icon("pin", 16), st.started ? "현장으로 돌아간다" : "현장으로 간다"),
-      st.started ? h("button.btn.ghost.small.block", { onclick: () => depart(c, true) }, "처음부터 다시 취재한다") : null));
+      h("button.btn.primary.block.nm-go", { onclick: () => depart(c, false) }, icon("pin", 16), st.started ? "현장으로 돌아가기" : "현장으로 이동"),
+      st.started ? h("button.btn.ghost.small.block", { onclick: () => depart(c, true) }, "처음부터 다시 취재") : null));
 }
 function selectCase(c) {
   if (N.sel === c) return;
@@ -454,7 +454,7 @@ export async function openNation(id, opts) {
   const c = COUNTRIES[id];
   Object.assign(N, { id, geo, opts, sel: null, hover: null, anim: null, drag: null, open: true });
   N.refs.name.textContent = c.ko;
-  N.refs.sub.textContent = `시·도 ${geo.regions.length}곳 · ${opts.cases.length ? `들어온 사건 ${opts.cases.length}건` : "들어온 사건 없음"}`;
+  N.refs.sub.textContent = `시·도 ${geo.regions.length}곳 · ${opts.cases.length ? `접수된 사건 ${opts.cases.length}건` : "접수된 사건 없음"}`;
   N.refs.empty.classList.toggle("hidden", opts.cases.length > 0);
   N.card.replaceChildren();
   N.el.classList.remove("hidden", "has-card", "leaving", "arrived", "in");
