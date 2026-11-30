@@ -163,7 +163,7 @@ export function openTravel({ root, def, st }) {
     if (p.here) g.append(svg("path", { d: ring(16, rnd(`${p.id}h`), 1.3), class: "tv-ring" }));
     const tx = left ? -20 : 20;
     g.append(svg("text", { x: tx, y: -2, class: "tv-label", "text-anchor": left ? "end" : "start" }, p.name));
-    g.append(svg("text", { x: tx, y: 15, class: "tv-sub", "text-anchor": left ? "end" : "start" }, p.here ? "지금 여기" : `${p.sub || ""}`));
+    g.append(svg("text", { x: tx, y: 15, class: "tv-sub", "text-anchor": left ? "end" : "start" }, p.here ? "현재 위치" : `${p.sub || ""}`));
     // 그곳에 대해 적어 둔 것 (누가 몇 시에 온다)
     const notes = (p.notes || []).filter((n) => lockOpen(n.when, st));
     notes.forEach((n, k) => g.append(svg("text", { x: tx, y: 33 + k * 16, class: "tv-note", "text-anchor": left ? "end" : "start" }, `※ ${n.text}`)));

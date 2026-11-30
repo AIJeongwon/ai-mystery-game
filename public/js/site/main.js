@@ -57,5 +57,5 @@ try {
   }
 } catch (e) {
   console.error(e);
-  if (loading) loading.textContent = `현장을 열지 못했다: ${e?.message || e}`;
+  if (loading) loading.textContent = `현장을 열지 못했습니다: ${e?.message || e}`;
 }

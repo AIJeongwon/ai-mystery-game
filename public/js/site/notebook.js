@@ -134,7 +134,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
             it.pulled ? el("small.n-pulled", "증거판에 꽂혀 있다") : null));
       })));
     }
-    if (groups.length === 1 && groups[0].items.every((x) => def.evidence[x.id]?.carried)) out.push(el("p.n-dim", "이 방에서 본 것은 아직 없다."));
+    if (groups.length === 1 && groups[0].items.every((x) => def.evidence[x.id]?.carried)) out.push(el("p.n-dim", "이 장소에서 확인한 단서가 아직 없습니다."));
     out.push(el("p.n-legend", Object.entries(MARK).filter(([k]) => !def.report || k === "seen" || k === "heard").map(([, [g, t]]) => el("span", el("i", g), t))));
     return out;
   }
@@ -181,7 +181,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
   function pageMap() {
     const out = [head("장소", def.place)];
     const m = map?.();
-    if (!m) return [...out, el("p.n-dim", "이 방의 그림은 아직 그리지 못했다.")];
+    if (!m) return [...out, el("p.n-dim", "평면도를 아직 그리지 못했습니다.")];
     const r = rnd(def.id), S = 52, pad = 36;
     const { minX, maxX, minZ, maxZ } = m.bounds;
     const W = (maxX - minX) * S + pad * 2, H = (maxZ - minZ) * S + pad * 2;
@@ -256,7 +256,7 @@ export function openNotebook({ root, def, st, tab = null, map = null, photos = {
       el("ul.n-keys", rows.map(([k, v]) => el("li", el("kbd", k), el("span", v)))),
       el("h4", def.report ? `${def.report.title} 사용법` : "증거판 사용법"),
       el("ul.n-keys", (def.report
-        ? [["추리 작성", "알아낸 내용을 직접 작성합니다"], ["근거 첨부 · 해제", "수집한 카드를 근거로 첨부합니다 (메모가 적힌 카드는 메모도 함께 첨부됩니다)"], ["제출", `편집국에서 ${def.report.to}에게 제출합니다 (1회 한정)`]]
+        ? [["추리 작성", "알아낸 내용을 직접 작성합니다"], ["근거 첨부 · 해제", "수집한 단서를 근거로 첨부합니다 (메모가 적힌 단서는 메모도 함께 첨부됩니다)"], ["제출", `편집국에서 ${def.report.to}에게 제출합니다 (1회 한정)`]]
         : [["카드 드래그", "위치를 옮깁니다"], ["두 장 클릭", "카드를 연결합니다"], ["1 2 3 4", "모순 · 일치 · 선후 · 원문"], ["아래로 드래그", "시간대나 원고지 빈칸에 배치합니다"]]).map(([k, v]) => el("li", el("kbd", k), el("span", v)))),
       el("p.n-dim", def.keysNote || "조사와 대화에는 게임 내 시간이 흐릅니다. 이동에는 시간이 들지 않으며, 수첩과 증거판을 연 동안에는 시간이 멈춥니다.")];
   }

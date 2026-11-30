@@ -205,7 +205,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
   const known = new Set(); // 이번에 본 번쩍임. 띠의 그 칸에 시각이 적힌다.
 
   // ── 왼쪽: 녹화기 ──
-  const canvas = el("canvas", { width: String(VW), height: String(VH), role: "img", "aria-label": "복도 방범 카메라의 녹화 화면. 앞문 유리창이 이따금 번쩍인다." });
+  const canvas = el("canvas", { width: String(VW), height: String(VH), role: "img", "aria-label": "복도 방범 카메라의 녹화 화면. 앞문 유리창이 이따금 깜빡입니다." });
   const ctx = canvas.getContext?.("2d") || null;
   const back = ctx && makeBack(), over = ctx && makeOver(), noise = ctx ? makeNoise() : [];
   const timeEl = el("time"), modeEl = el("span.k-mode");
@@ -237,7 +237,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
   rail.style.width = `${qs.length * CW}px`;
   const capEl = el("div.k-cap"), ctlEl = el("div.k-ctl"), noteEl = el("div.k-note");
   const subject = (B.subject || "수학").split(" (")[0];
-  const sheet = el("div.k-sheet", el("div.k-sheet-head", el("b", keyOn ? `${subject} 정답 (선택형 ${qs[0]}~${qs.at(-1)}번)` : "본 것을 찍는 띠"), el("span", keyOn ? (M ? "오려 둔 정답표" : B.subject || "") : "")), rail, capEl, ctlEl);
+  const sheet = el("div.k-sheet", el("div.k-sheet-head", el("b", keyOn ? `${subject} 정답 (선택형 ${qs[0]}~${qs.at(-1)}번)` : "관찰 기록 띠"), el("span", keyOn ? (M ? "스크랩한 정답표" : B.subject || "") : "")), rail, capEl, ctlEl);
   F.body.append(el("div.k-wrap", el("div.k-left", el("div.k-dvr", screenEl, deck), countEl), el("div.k-right", sheet, noteEl)));
 
   // ── 영상 ──
@@ -477,7 +477,7 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
       return void odd(i);
     }
     const n = v.cells[i].n;
-    if (n == null && !known.has(i)) return void F.slip(M ? "영상에서 아직 보지 못한 대목이다." : "아직 보지 못한 번쩍임이다. 영상에서 찾아 센다.");
+    if (n == null && !known.has(i)) return void F.slip(M ? "영상에서 아직 확인하지 못한 구간입니다." : "아직 확인하지 못한 깜빡임입니다. 영상에서 찾아 기록하세요.");
     stamp(i, n == null ? 1 : n >= 5 ? 0 : n + 1);
   }
   // 띠를 잡아 옆으로 끈다. 놓으면 가까운 칸에 붙는다. (화면이 통째로 커지거나 줄어도 맞도록 비율로 잰다)
@@ -527,8 +527,8 @@ export function openBlink({ root, def, st, id, save = () => {}, spent = 0 }) {
     strip.style.left = `${((drag?.moved ? drag.left : leftCells) * CW).toFixed(1)}px`;
     put(strip, cells.map((c) => {
       const has = c.n != null, shown = has || v.done || known.has(c.i);
-      const say = `${ord(c.i)} 칸. ${shown ? hhmm(c.at) : "아직 보지 못했다"}. ${has ? `${c.n}번` : "비어 있다"}.${c.odd ? " 어긋난 칸으로 짚었다." : ""}`;
-      const tip = v.done ? null : tool ? "이 칸을 어긋난 칸으로 짚는다" : has ? "누르면 숫자를 고친다 (5 다음은 지운다)" : shown ? "누르면 찍는다" : M ? "아직 보지 못한 대목" : "아직 보지 못한 번쩍임";
+      const say = `${ord(c.i)} 칸. ${shown ? hhmm(c.at) : "미확인"}. ${has ? `${c.n}회` : "비어 있음"}.${c.odd ? " 어긋난 칸으로 표시됨." : ""}`;
+      const tip = v.done ? null : tool ? "이 칸을 어긋난 칸으로 표시" : has ? "클릭하면 숫자를 변경합니다 (5 다음은 삭제)" : shown ? "클릭하여 기록" : M ? "아직 확인하지 못한 구간" : "아직 확인하지 못한 깜빡임";
       return el(`button.k-cell${has ? ".has" : shown ? ".seen" : ".blank"}${c.odd ? ".odd" : ""}${popped === c.i ? ".pop" : ""}`,
         { type: "button", "data-i": String(c.i), "aria-label": say, title: tip, onclick: (e) => cellClick(c.i, e) },
         el("time", shown ? hhmm(c.at) : ""), el("b", has ? String(c.n) : ""), el("i", placed && c.match ? "✓" : ""),

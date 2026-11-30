@@ -215,7 +215,7 @@ export function openWeb({ root, def, st, save = () => {}, spent = 0 }) {
     }
     sfx.pencil(0.3);
     if (res.partial) {
-      F.slip(`${def.evidence[res.card].title} ${res.have}/${res.total} · 같은 ${def.report ? "검색어" : "낱말"}로 찾은 글이 더 있다`, "note", 4600);
+      F.slip(`${def.evidence[res.card].title} ${res.have}/${res.total} · 같은 ${def.report ? "검색어" : "단어"}로 찾은 글이 더 있습니다`, "note", 4600);
       save();
     } else F.gain(res);
     draw();

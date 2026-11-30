@@ -686,7 +686,7 @@ export async function createSite(root, def, opts = {}) {
       if (spot.kind === "scan" && !how.scanned) {
         // 이미 도구로 본 것은 본 대로 다시 읽고, 맞는 도구를 들고 있으면 가운데에 맞추라고만 한다
         if (st.seen[spot.id] && spot.text) return await hud.caption([].concat(spot.text));
-        if (tool && (spot.tool === tool || spot.tools?.includes(tool))) return await hud.caption(["화면 가운데에 맞추고 잠시 기다린다."]);
+        if (tool && (spot.tool === tool || spot.tools?.includes(tool))) return await hud.caption(["대상을 화면 가운데에 맞추고 잠시 기다리세요."]);
         return await hud.caption(spot.idle || ["맨눈으로는 아무것도 보이지 않는다."]);
       }
       if (mode === "walk" && !spot.far && Math.hypot(spot.pos.x - P.x, spot.pos.z - P.z) > (spot.reach ?? REACH)) {
@@ -1250,7 +1250,7 @@ export async function createSite(root, def, opts = {}) {
     if (focused) {
       focused.marker.update(0, eye.distanceTo(focused.pos), true);
       const first = !st.seen[focused.id];
-      const scanHint = focused.kind === "scan" && !tool ? (focused.tool === "lens" ? (st.items.includes("lens") ? "F: 견본 렌즈" : null) : "F: 휴대폰 카메라") : null;
+      const scanHint = focused.kind === "scan" && !tool ? (focused.tool === "lens" ? (st.items.includes("lens") ? "G: 견본 렌즈" : null) : "F: 휴대폰 카메라") : null;
       hud.setPrompt(`${focused.id}:${first}:${tool}`, hud.promptParts("E", focused.verb || "살펴보기", focused.label, scanHint || (first && focused.minutes ? `${focused.minutes}분` : null)));
     } else if (mode === "ladder" && active) hud.setPrompt("ladder", hud.promptParts("Esc", "내려오기", "사다리"));
     else if (mode === "perch" && active) hud.setPrompt("perch", hud.promptParts("Esc", "일어서기", perch.label || "자리"));

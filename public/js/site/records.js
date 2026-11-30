@@ -165,16 +165,16 @@ export function webClip(def, st, pageId, snapId, blockId) {
   const r = recOf(st);
   const clip = rowId != null ? b.clipRow?.[rowId] : b.clip;
   if (!clip) {
-    if (def.report) return { ok: false, kind: "miss", text: "오려 둘 글이 아니다." }; // 채점하지 않는 사건: 까닭을 말하지 않는다
+    if (def.report) return { ok: false, kind: "miss", text: "스크랩할 수 있는 내용이 아닙니다." }; // 채점하지 않는 사건: 까닭을 말하지 않는다
     const kept = snap !== cur && cur.blocks.some((x) => blockSig(x) === blockSig(b));
     const text = b.miss || (kept ? "이 대목은 지금 페이지에도 그대로 있다. 사라진 것을 찾는다." : p.miss || "오려 둘 만한 대목이 아니다.");
     return { ok: false, kind: "miss", text, hint: countWrong(def, st, `web:${pageId}`) };
   }
   const { card, part } = clip;
-  if (card in st.evidence) return { ok: false, kind: "dup", text: "이미 오려 둔 것이다." };
+  if (card in st.evidence) return { ok: false, kind: "dup", text: "이미 스크랩한 내용입니다." };
   if (part) {
     const parts = (r.web.parts[card] ||= []), key = `${pageId}:${b.id}`, total = W.parts?.[card] || 1;
-    if (parts.includes(key)) return { ok: false, kind: "dup", text: "이미 오려 둔 것이다." };
+    if (parts.includes(key)) return { ok: false, kind: "dup", text: "이미 스크랩한 내용입니다." };
     parts.push(key);
     if (parts.length < total) return { ok: true, partial: true, card, have: parts.length, total };
   }
@@ -265,7 +265,7 @@ export function ledgerNoteText(def, st, id) {
     groups.set(k, (groups.get(k) || 0) + 1);
   }
   const parts = [...groups].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}줄`);
-  return `내가 짚은 것 ${rows.length}줄: ${parts.slice(0, 8).join(", ")}${parts.length > 8 ? ` 외 ${parts.length - 8}가지` : ""}`;
+  return `선택한 항목 ${rows.length}줄: ${parts.slice(0, 8).join(", ")}${parts.length > 8 ? ` 외 ${parts.length - 8}가지` : ""}`;
 }
 export function ledgerSubmit(def, st, id) {
   const L = def.records.ledgers[id], me = ledgerOf(st, id);
@@ -273,7 +273,7 @@ export function ledgerSubmit(def, st, id) {
     const text = ledgerNoteText(def, st, id);
     setMemo(st, L.memo.card, "marks", text);
     me.noted = text || null;
-    return { ok: true, memo: true, card: L.memo.card, text: text ? "짚은 줄을 수첩에 옮겨 적었다." : "적어 둔 것을 지웠다.", fresh: { evidence: [], items: [] } };
+    return { ok: true, memo: true, card: L.memo.card, text: text ? "선택한 줄을 수첩에 저장했습니다." : "저장된 메모를 삭제했습니다.", fresh: { evidence: [], items: [] } };
   }
   const res = judgeMarks(def, st, L.find, me.marks, `ledger:${id}`);
   if (res.ok) me.done = true;
@@ -422,12 +422,12 @@ export function blinkNote(def, st, id) {
   if (!B.memo) return { ok: false };
   const stamped = B.bursts.map((b, i) => (me.stamps[i] != null ? `${hhmm(b.at)} ${me.stamps[i]}번` : null)).filter(Boolean);
   const keyOwned = !B.keyCard || B.keyCard in st.evidence;
-  const count = stamped.length ? `내가 센 번쩍임: ${stamped.join(" · ")}` : "";
-  const slide = stamped.length && keyOwned && me.offset != null ? `정답표의 ${me.offset}번 칸부터 대어 보았다` : "";
+  const count = stamped.length ? `내가 센 깜빡임: ${stamped.join(" · ")}` : "";
+  const slide = stamped.length && keyOwned && me.offset != null ? `정답표의 ${me.offset}번 칸부터 대조해 보았다` : "";
   setMemo(st, B.memo.card, "count", count);
   setMemo(st, B.memo.card, "slide", slide);
   me.noted = [count, slide].filter(Boolean).join(" / ") || null;
-  return { ok: true, memo: true, card: B.memo.card, text: count ? "센 것을 수첩에 옮겨 적었다." : "적어 둔 것을 지웠다." };
+  return { ok: true, memo: true, card: B.memo.card, text: count ? "기록한 내용을 수첩에 저장했습니다." : "저장된 메모를 삭제했습니다." };
 }
 export function blinkSubmit(def, st, id) {
   if (def.records.blinks[id].memo) return blinkNote(def, st, id);

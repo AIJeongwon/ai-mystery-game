@@ -478,13 +478,13 @@ export function openStill({ root, def, st, id, save = () => {}, spent = 0 }) {
     const v = view();
     if (v.done) return { ok: false, kind: "dup", text: "이미 카드로 만든 것이다." };
     if (M) { // 어느 줄에든 놓아 볼 수 있다. 놓은 줄은 내 메모로 남는다.
-      if (lineId != null && !v.lines.some((l) => l.id === lineId)) return { ok: false, kind: "none", text: "문제지에 그런 줄은 없다." };
+      if (lineId != null && !v.lines.some((l) => l.id === lineId)) return { ok: false, kind: "none", text: "문제지에 해당 줄이 없습니다." };
       if (lineId == null && placed == null) return { ok: true, line: null };
       const res = stillCover(def, st, id, lineId);
       if (!res.ok) return res;
       placed = res.line;
       if (lineId == null) sfx.paper?.(), save();
-      else sfx.type?.(), F.noted("펜을 놓은 줄을 수첩에 적어 두었다.");
+      else sfx.type?.(), F.noted("사인펜을 올려놓은 줄을 수첩에 기록했습니다.");
       draw();
       return { ok: true, memo: true, line: res.line };
     }

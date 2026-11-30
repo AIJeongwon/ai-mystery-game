@@ -43,7 +43,7 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
     memoBtn.hidden = !memoCount;
     memoBtn.textContent = `메모 있음 ${memoCount}`;
     memoBtn.classList.toggle("on", memoOnly);
-    if (!ids.length) out.push(el("p.r-nohit", "일치하는 카드가 없습니다."));
+    if (!ids.length) out.push(el("p.r-nohit", "일치하는 단서가 없습니다."));
     for (const g of GROUPS) {
       const list = ids.filter((id) => g.kinds.includes(def.evidence[id].kind));
       if (!list.length) continue;
@@ -185,9 +185,9 @@ export function openReport({ root, def, st, photos = {}, save = () => {} }) {
 
   // 지목: 누구를, 내 글의 어느 문장에서 그렇게 읽었는지. 방법을 밝히고도 이 한 줄로 기사가 막혔으면 그렇게 적는다.
   const accusedLines = (V) => !V.accused.length ? [] : [
-    el("p.r-accused", `가담하지 않은 사람을 공범으로 적었다: ${V.accused.join(", ")}`),
+    el("p.r-accused", `가담하지 않은 사람을 공범으로 지목했습니다: ${V.accused.join(", ")}`),
     ...V.accusedIn.map((s) => el("p.r-accused-in", `「${s}」`)),
-    V.tally.proven >= V.tally.total - 1 ? el("p.r-accused-in.r-accused-but", "방법은 밝혀냈다. 이 한 줄 때문에 기사가 나가지 못했다.") : null,
+    V.tally.proven >= V.tally.total - 1 ? el("p.r-accused-in.r-accused-but", "방법은 밝혀냈으나, 이 한 줄 때문에 기사가 실리지 못했습니다.") : null,
   ];
 
   // ── 낸 뒤: 결말, 그리고 진상을 본 뒤의 첨삭 ──

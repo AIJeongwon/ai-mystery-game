@@ -91,7 +91,7 @@ function ensure() {
   N.card = h("aside.nm-card");
   R.name = h("h2.nm-name");
   R.sub = h("div.nm-sub");
-  R.empty = h("div.nm-empty.hidden", "이 나라에서 들어온 사건은 아직 없다.");
+  R.empty = h("div.nm-empty.hidden", "이 나라에는 아직 접수된 사건이 없습니다.");
   R.place = h("div.nm-arrive-place");
   R.clock = h("div.nm-arrive-clock");
   N.veil = h("div.nm-veil", h("div.nm-arrive", h("div.nm-arrive-eyebrow", "현장"), R.place, h("i.nm-arrive-rule"), R.clock));
@@ -105,7 +105,7 @@ function ensure() {
         h("button", { title: "축소 (−)", onclick: () => zoomBy(1 / 1.6) }, icon("minus", 14)),
         h("button", { title: "나라 전체 보기", onclick: () => fly(fitView(Boolean(N.sel))) }, icon("home", 14)),
         h("button", { title: "확대 (+)", onclick: () => zoomBy(1.6) }, icon("plus", 14))),
-      h("span.nm-hint", "끌어서 옮기고, 휠로 확대한다")),
+      h("span.nm-hint", "드래그하여 이동하고, 휠로 확대·축소할 수 있습니다")),
     R.empty, N.card, N.veil);
   document.getElementById("screen-game").append(N.el);
   N.ctx = N.canvas.getContext("2d", { alpha: false });
@@ -454,7 +454,7 @@ export async function openNation(id, opts) {
   const c = COUNTRIES[id];
   Object.assign(N, { id, geo, opts, sel: null, hover: null, anim: null, drag: null, open: true });
   N.refs.name.textContent = c.ko;
-  N.refs.sub.textContent = `시·도 ${geo.regions.length}곳 · ${opts.cases.length ? `들어온 사건 ${opts.cases.length}건` : "들어온 사건 없음"}`;
+  N.refs.sub.textContent = `시·도 ${geo.regions.length}곳 · ${opts.cases.length ? `접수된 사건 ${opts.cases.length}건` : "접수된 사건 없음"}`;
   N.refs.empty.classList.toggle("hidden", opts.cases.length > 0);
   N.card.replaceChildren();
   N.el.classList.remove("hidden", "has-card", "leaving", "arrived", "in");
