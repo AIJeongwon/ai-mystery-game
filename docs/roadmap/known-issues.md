@@ -40,3 +40,4 @@
 | C-11 | LLM의 무고 지목 누락 가능성 (규칙 보강 시 오탐 증가 우려로 보류) | 낮음 | `llm/tasks/site-verdict.js`, `site/verdict.js` |
 | C-12 | 외부 플레이테스트 보고 항목 재현 확인 필요 (의자·책상 모서리 충돌 끼임, 벽 틈 빛샘, 대화창 하단 가림) | 중간 | `tools/3d/`, `public/css/site.css` |
 | C-13 | 포인터 잠금 미지원 환경(내장 브라우저 등)의 커서 추적 시점 조작감 실마우스 검증 필요 | 중간 | `site/engine.js` |
+| C-14 | 편집국 3D 텍스처의 글자가 게임 문구와 다름: TV 자막·신문·보도자료 쪽지에는 `일곱 겹`으로 그려져 있고, 게임 내 기사·카드·대사는 `7중 방지 대책`으로 표기됨 (텍스처를 다시 그리고 편집국을 다시 구워야 맞춰짐) | 낮음 | `tools/3d/make_onequestion_textures.py`(`tv`, `news`, `seven`), `tools/3d/build_onequestion_real.py` |
