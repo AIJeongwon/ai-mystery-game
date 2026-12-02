@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { ACCESS_CODE } from "./config.js";
 import { cacheClient } from "./limits.js";
+import { noteCacheCheck } from "./cache-limits.js";
 
 export function whoIs(req) {
   const h = req.headers;
@@ -61,12 +62,7 @@ const valkey = {
     return Number(await c.hGet(K.lock(ip), "until")) || 0;
   },
   async noteCheck(ip, hash, c) {
-    const key = K.checks(ip), now = Date.now();
-    await c.zRemRangeByScore(key, "-inf", now - CHECK_WINDOW);
-    if (await c.zScore(key, hash) !== null) return true;
-    if (await c.zCard(key) >= MAX_CHECKS) return false;
-    await c.multi().zAdd(key, { score: now, value: hash }).pExpire(key, CHECK_WINDOW).exec();
-    return true;
+    return noteCacheCheck(c, { key: K.checks(ip), hash, now: Date.now(), windowMs: CHECK_WINDOW, maxChecks: MAX_CHECKS });
   },
   async clearFails(ip, c) {
     await c.del(K.lock(ip));

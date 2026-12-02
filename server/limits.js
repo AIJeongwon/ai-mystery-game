@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { LIMITS, PRICE, USAGE_FILE, CACHE_URL } from "./config.js";
+import { reserveCacheSlot } from "./cache-limits.js";
 
 const today = () => new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD (서버 현지 날짜)
 const DAY_TTL = 3 * 86400; // 날짜별 키는 사흘 뒤 저절로 지운다
@@ -90,17 +91,11 @@ if (CACHE_URL) {
 const valkey = {
   async takeSlot(ip) {
     const day = today();
-    const minuteKey = K.rate(ip, Math.floor(Date.now() / 60_000));
-    const [usd, calls, recentCalls] = await Promise.all([cache.hGet(K.usage(day), "usd"), cache.get(K.calls(day, ip)), cache.get(minuteKey)]);
-    if (Number(usd || 0) >= LIMITS.dailyBudgetUsd) return "budget";
-    if (Number(calls || 0) >= LIMITS.perClientDaily) return "quota";
-    if (Number(recentCalls || 0) >= LIMITS.perClientMinute) return "rate_limit";
-    await cache.multi()
-      .incr(minuteKey).expire(minuteKey, 120)
-      .incr(K.calls(day, ip)).expire(K.calls(day, ip), DAY_TTL)
-      .sAdd(K.clients(day), ip).expire(K.clients(day), DAY_TTL)
-      .exec();
-    return null;
+    return reserveCacheSlot(cache, {
+      usageKey: K.usage(day), callsKey: K.calls(day, ip),
+      minuteKey: K.rate(ip, Math.floor(Date.now() / 60_000)), clientsKey: K.clients(day),
+      ip, limits: LIMITS, dayTtl: DAY_TTL,
+    });
   },
   async recordUsage(u) {
     const key = K.usage(today());
