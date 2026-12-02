@@ -101,7 +101,7 @@ test("프롤로그 데이터: 장소, 카드, 인물이 빠짐없이 이어진�
   assert.deepEqual(PROLOGUE.sites, ["prologue_rooftop", "prologue_apt", "prologue_academy", "prologue_gate"]);
   for (const site of sites) {
     assert.equal(SITES[site.id], site);
-    assert.equal(saveKeyOf(site), "prologue", "네 장소가 저장 하나를 쓴다");
+    assert.equal(saveKeyOf(site), "prologue", "네 장소가 하나의 저장 상태를 공유한다");
     assert.ok(placeOf(CASE, site.id), `${site.id}가 약도에 있다`);
     assert.ok(site.spots.some((s) => s.travel), `${site.id}에서 나가는 문`);
     assert.ok(site.sketch?.length && site.light && site.map, `${site.id}의 스케치·빛·약도`);
@@ -216,7 +216,7 @@ test("프롤로그: 배수정은 추리 둘을 맞춘 뒤에만 문을 열어 �
   const can = (o) => sayable(bae, ctx(o)).map((f) => f.id);
   assert.ok(!can({ shown: ["I4"] }).includes("p5"));
   assert.ok(can({ shown: ["I4"] }).includes("p4"), "쪽지만 내밀면 한 문장으로 말해 보라고 한다");
-  assert.ok(!can({ shown: ["I4"], flags: { deduced_decoy: true } }).includes("p5"), "하나만으로는 모자라다");
+  assert.ok(!can({ shown: ["I4"], flags: { deduced_decoy: true } }).includes("p5"), "하나만으로는 부족하다");
   assert.ok(!can({ flags: { deduced_decoy: true, deduced_brain: true } }).includes("p5"), "맞췄어도 내밀어야 한다");
   const both = { shown: ["I4"], flags: { deduced_decoy: true, deduced_brain: true } };
   assert.ok(can(both).includes("p5") && !can(both).includes("p4"));
@@ -346,5 +346,5 @@ test("프롤로그: 금요일을 놓치면 토요일 아침에 올라가고, 그
   const next = carryInto(ROOM, st);
   assert.equal(next.minute, at(SAT, 9, 20), "시각은 뒤로 가지 않는다");
   runDeadlines(ROOM, next);
-  assert.ok(next.flags.device_gone, "토요일 새벽 5시의 재점검이 먼저 지나갔다");
+  assert.ok(next.flags.device_gone, "토요일 새벽 5시 재점검 이벤트가 먼저 처리되어야 한다");
 });
