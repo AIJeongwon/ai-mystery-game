@@ -125,7 +125,7 @@ export async function handleLLM(req, res) {
   const refused = crossSite(req, who);
   if (refused) return send(res, refused === "content_type" ? 415 : 403, { ok: false, error: refused });
   if (who.remote) {
-    const auth = checkCode(req, who.ip);
+    const auth = await checkCode(req, who.ip);
     if (!auth.ok) return send(res, 401, { ok: false, error: auth.reason });
     const blocked = await takeSlot(who.ip);
     if (blocked) return send(res, 429, { ok: false, error: blocked });

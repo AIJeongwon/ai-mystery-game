@@ -137,6 +137,17 @@ test("HEAD 요청에는 본문을 넣지 않고 허용하지 않은 메서드는
   assert.equal(post.status, 405);
 });
 
+test("DB 설정이 없으면 서버 저장이 꺼져 있다고 알린다", async () => {
+  const health = await (await request("/api/health")).json();
+  assert.equal(health.saves, false);
+  assert.deepEqual(health.services, { db: "off", cache: "off" });
+  assert.equal(health.share.usage.store, "memory");
+  const response = await request("/api/saves/1", { headers: { "x-resume-code": "ABCD-EFGH-JKLM-NPQR-STUV" } });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "saves_off");
+  assert.equal((await request("/api/saves/9")).status, 404);
+});
+
 test("알 수 없는 API 경로는 404로 응답한다", async () => {
   assert.equal((await request("/api/unknown")).status, 404);
 });

@@ -18,8 +18,8 @@
 
 ## 2단계: 컨테이너·CI 기반
 
-- **Docker Compose 및 배포**: 상세 설계와 4단계 브랜치 계획(`docker-compose` → `server-save` → `limit-cache` → `deploy`)은 [Docker 구성과 배포](../dev/docker.md)를 따릅니다. 배포 보호 점검 통과 후 임시 터널 스크립트(`tools/share.mjs` 등)를 제거합니다.
-- **GitHub Actions**: 원본 `develop`에 구성된 6개 워크플로(`lint`, `unit-tests`, `regression`, `simulation`, `server-http`, 수동 `llm-live`)에 더해, 컨테이너 구성 후 컨테이너 통합 검사·문서 링크 검사·비밀 키 누출 검사 추가를 검토합니다.
+- **Docker Compose 및 배포**: 상세 설계와 4단계 브랜치 계획(`docker-compose` → `server-save` → `limit-cache` → `deploy`)은 [Docker 구성과 배포](../dev/docker.md)를 따릅니다. 앞의 세 단계(Compose 구성, 서버 세이브, Valkey 한도 집계)는 구현했고 배포가 남았습니다. 배포 보호 점검 통과 후 임시 터널 스크립트(`tools/share.mjs` 등)를 제거합니다.
+- **GitHub Actions**: 원본 `develop`에 구성된 6개 워크플로(`lint`, `unit-tests`, `regression`, `simulation`, `server-http`, 수동 `llm-live`)에 더해, 컨테이너 통합 검사·문서 링크 검사·비밀 키 누출 검사 추가를 검토합니다.
 
 ## 3단계: 후속 확장 [미정]
 

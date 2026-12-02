@@ -12,9 +12,9 @@
 
 | 영역 | 구성 |
 |---|---|
-| 서버 | Node.js 22+, 표준 `node:http` (프레임워크·번들러 없음), `@anthropic-ai/sdk` (`claude-haiku-5-5`, `effort: low` 고정) |
+| 서버 | Node.js 22+, 표준 `node:http` (프레임워크·번들러 없음), `@anthropic-ai/sdk` (`claude-haiku-5-5`, `effort: low` 고정), Docker 구성에서 `pg`(서버 세이브)·`@redis/client`(한도 집계) |
 | 클라이언트 | 브라우저 ES 모듈 (빌드 없음), 세계·국가 지도 Canvas 2D (`d3`, `topojson-client`, `world-atlas`), 3D 현장 WebGL (`three`) |
-| 글꼴·사운드·저장 | Pretendard, Noto Serif KR, Nanum Pen Script (`/vendor/*` 제공), WebAudio 절차 합성, `localStorage` |
+| 글꼴·사운드·저장 | Pretendard, Noto Serif KR, Nanum Pen Script (`/vendor/*` 제공), WebAudio 절차 합성, `localStorage`, 서버 세이브(이어하기 코드, `core/cloud-save.js`) |
 | 테스트·린트 | `node --test`, ESLint 9 |
 
 | 패키지 | 버전 | 라이선스 | 용도 |
@@ -28,6 +28,8 @@
 | `@fontsource/noto-serif-kr` | 5.3.1 | OFL-1.1 | 제목·문서·지문 글꼴 |
 | `@fontsource/nanum-pen-script` | 5.3.0 | OFL-1.1 | 3D 현장 수첩 손글씨 글꼴 |
 | `@anthropic-ai/sdk` | 1.7.0 | Apache-2.0 | 서버 LLM API 호출 |
+| `pg` | 8.23.1 | MIT | 서버 세이브를 PostgreSQL에 저장 (`server/db.js`) |
+| `@redis/client` | 6.4.0 | MIT | 한도 집계를 Valkey에 저장 (`server/limits.js`) |
 | `eslint`, `globals` | 9.39.5, 17.14.0 | MIT | 정적 분석 (개발 전용) |
 
 ## 폴더 구조

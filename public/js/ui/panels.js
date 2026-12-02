@@ -16,6 +16,7 @@ import { renderCase } from "./casefile.js";
 import { setMode, flyTo } from "./map.js";
 import { volumes, setVolume, sfx } from "../audio.js";
 import { llm } from "../llm/api.js";
+import { uploadSave, getResumeCode, setResumeCode, newResumeCode } from "../core/cloud-save.js";
 
 // 서랍마다 그리는 함수. 서랍 목록은 ui/drawers.js에 있다. (메뉴는 서랍이 아니라 창으로 열린다)
 const RENDER = { leads: renderLeads, world: renderWorld, articles: renderArticles, rank: renderRank, manage: renderManage, canon: renderCanon, case: renderCase };
@@ -175,6 +176,37 @@ function openOutlet(id) {
   });
 }
 
+// ═════════ 서버 저장 ═════════
+// 이 브라우저의 저장을 먼저 갱신한 뒤, 3D 현장의 진행까지 묶은 세이브를 이어하기 코드로 서버에 맡긴다.
+// 코드는 처음 한 번 만들고 다음부터 같은 코드에 덮어쓴다.
+let uploading = false;
+async function saveToServer() {
+  if (uploading) return;
+  uploading = true;
+  const code = getResumeCode() || newResumeCode();
+  try {
+    saveGame();
+    await uploadSave(exportSave(), code);
+    setResumeCode(code);
+    sfx("good");
+    const box = h("input.input.code-input", { value: code, readonly: true, style: { width: "100%", textAlign: "center" }, onfocus: (e) => e.target.select() });
+    modal({
+      title: "서버에 저장했습니다", cls: "small",
+      body: h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+        h("div.field", h("label", "이어하기 코드"), box),
+        h("div", { style: { fontSize: "12.5px", color: "var(--text-2)", lineHeight: "1.6" } }, "다른 기기나 브라우저의 타이틀 화면에서 \"코드로 이어하기\"에 이 코드를 넣으면 이어서 할 수 있습니다. 코드를 아는 사람은 누구나 이 세이브를 불러오고 덮어쓸 수 있으니 공유하지 마세요.")),
+      buttons: [
+        { label: "코드 복사", ghost: true, onclick: () => { navigator.clipboard?.writeText(code).then(() => toast("코드를 복사했습니다.", "good"), () => toast("복사하지 못했습니다. 직접 선택해 복사해 주세요.", "info")); return false; } },
+        { label: "닫기", primary: true },
+      ],
+    });
+  } catch (e) {
+    toast(`서버에 저장하지 못했습니다: ${e.message}`, "bad");
+  } finally {
+    uploading = false;
+  }
+}
+
 // ═════════ 메뉴 ═════════
 function openMenu() {
   const v = volumes();
@@ -198,6 +230,7 @@ function openMenu() {
           }
         },
       }, icon("doc", 15), "세이브 파일로 내보내기"),
+      llm.saves ? h("button.btn.block", { onclick: () => { m.close(); saveToServer(); } }, icon("save", 15), "서버에 저장 (이어하기 코드)") : null,
       h("button.btn.block", { onclick: () => { m.close(); emit("ui:help"); } }, icon("info", 15), "도움말"),
       h("button.btn.block.danger", {
         onclick: async () => {

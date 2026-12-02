@@ -9,6 +9,12 @@
 			header_up -X-Real-IP
 		}
 	}
+	# Node 서버(server/static.js)와 같은 캐시 규칙: 게임 파일은 매번 ETag로 다시 확인해 업데이트가 바로 반영되게 하고
+	# (예전 모듈과 새 모듈이 섞이지 않게), 버전이 고정된 라이브러리(/vendor/)만 하루 동안 캐시한다.
+	@vendor path /vendor/*
+	@game not path /vendor/* /api/*
+	header @vendor Cache-Control "public, max-age=86400"
+	header @game Cache-Control "no-cache"
 	handle {
 		rewrite /favicon.ico /assets/ui/favicon.svg
 		file_server

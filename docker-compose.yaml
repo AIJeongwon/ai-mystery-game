@@ -27,7 +27,16 @@ services:
       DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-}
       PER_CLIENT_DAILY_CALLS: ${PER_CLIENT_DAILY_CALLS:-}
       PER_CLIENT_PER_MINUTE: ${PER_CLIENT_PER_MINUTE:-}
+      SAVE_PER_MINUTE: ${SAVE_PER_MINUTE:-}
       USAGE_FILE: /app/usage/usage.json
+      # 서버 세이브(PostgreSQL). pg가 PG* 변수를 읽으므로 비밀번호를 URL에 넣지 않는다.
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 값을 설정하세요}
+      PGDATABASE: mystery
+      # 한도 집계(Valkey)
+      CACHE_URL: redis://cache:6379
     volumes:
       - usage:/app/usage
     networks: [front, back]

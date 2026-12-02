@@ -3,7 +3,8 @@ import { sleep } from "../core/util.js";
 import { emit } from "../core/bus.js";
 
 // remote: 공유 주소로 들어온 접속 / needCode: 접속 코드가 필요함 / reason: LLM을 못 쓰는 까닭
-export const llm = { online: false, checked: false, model: "", calls: 0, fails: 0, busy: 0, remote: false, needCode: false, reason: null };
+// saves: 서버 저장(이어하기 코드)을 쓸 수 있는 서버인가 — 같은 상태 확인 응답에 실려 온다
+export const llm = { online: false, checked: false, model: "", calls: 0, fails: 0, busy: 0, remote: false, needCode: false, reason: null, saves: false };
 
 // ── 접속 코드 (공유 주소로 들어온 사람이 AI 연기를 쓰려면 필요) ──
 const CODE_KEY = "gijeongsasil.code";
@@ -53,9 +54,11 @@ export async function checkHealth() {
     llm.model = j.model || "";
     llm.remote = Boolean(j.remote);
     llm.needCode = Boolean(j.needCode);
+    llm.saves = Boolean(j.saves);
     llm.reason = j.llm ? null : j.reason || (j.remote ? null : "no_api_key");
   } catch {
     llm.online = false;
+    llm.saves = false;
     llm.reason = "network";
   }
   llm.checked = true;

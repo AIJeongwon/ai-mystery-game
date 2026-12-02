@@ -7,6 +7,7 @@ import { llm, checkHealth, setCode, getCode, llmReasonText } from "../llm/api.js
 import { on } from "../core/bus.js";
 import { music, sfx } from "../audio.js";
 import { startRain } from "./rain.js";
+import { downloadSave, getResumeCode, setResumeCode, formatResumeCode, normalizeResumeCode } from "../core/cloud-save.js";
 
 let onStart = null;
 let statusBound = false;
@@ -19,8 +20,11 @@ export function showTitle(startFn) {
   el.classList.remove("hidden");
   const save = hasSave() ? peekSave() : null;
   const status = h("div.title-llm");
+  // 서버 저장을 쓸 수 있는 서버(Docker 구성)에서만 보인다. 상태 확인이 끝나면 syncLlm이 다시 맞춘다.
+  const cloudBtn = h("button.btn.ghost.title-btn", { onclick: () => openCodeLoad(Boolean(save)), style: { display: llm.saves ? "" : "none" } }, icon("save", 16), "코드로 이어하기");
   // 공유 주소로 들어온 사람에게는 접속 코드 입력란을 보여 준다
   const syncLlm = () => {
+    cloudBtn.style.display = llm.saves ? "" : "none";
     if (llm.online) return mount(status, h("span.llm-dot.on"), `인물 연기·세계 연출: ${llm.model} 연결됨`);
     if (llm.remote && (llm.needCode || llm.reason === "locked")) {
       const input = h("input.input.code-input", { placeholder: "접속 코드", maxLength: 32, value: getCode(), autocomplete: "off", spellcheck: "false" });
@@ -57,6 +61,7 @@ export function showTitle(startFn) {
         save ? h("button.btn.primary.title-btn", { onclick: () => cont() }, icon("play", 16), "이어하기", h("span.sub", FIELD_CHAPTERS.has(save.ch) ? `${save.outlet} · 현장 취재 중` : `${save.outlet} · ${fmtDate(save.min, { short: true })} · ${TIERS[save.tier - 1].name}`)) : null,
         h("button.btn.title-btn", { class: save ? "" : "primary", onclick: () => openNewGame(Boolean(save)) }, icon("pen", 16), "새로 시작"),
         h("button.btn.ghost.title-btn", { onclick: () => loadFile() }, icon("doc", 16), "세이브 파일 불러오기"),
+        cloudBtn,
         h("button.btn.ghost.title-btn", { onclick: () => openHelp() }, icon("info", 16), "도움말")),
       status),
     h("div.title-foot", "이 게임에 나오는 인물·기업·기관·언론사와 사건은 모두 허구이며, 실제와 관련이 없습니다."),
@@ -85,6 +90,39 @@ function loadFile() {
     }
   };
   inp.click();
+}
+
+// 이어하기 코드로 서버에 맡긴 세이브를 받아 이 브라우저의 저장을 바꾸고 시작한다.
+function openCodeLoad(hasOld) {
+  const input = h("input.input.code-input", { placeholder: "XXXX-XXXX-XXXX-XXXX-XXXX", maxLength: 40, value: getResumeCode(), autocomplete: "off", spellcheck: "false", style: { width: "100%" } });
+  modal({
+    title: "코드로 이어하기", cls: "small", holdClock: false,
+    body: h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+      h("div.field", h("label", "이어하기 코드"), input),
+      h("div", { style: { fontSize: "12.5px", color: "var(--text-2)", lineHeight: "1.6" } }, "게임 안 메뉴의 \"서버에 저장\"에서 받은 코드를 넣습니다. 3D 현장의 진행도 함께 불러옵니다."),
+      hasOld ? h("div.red", { style: { fontSize: "12.5px" } }, "불러오면 이 브라우저의 저장 데이터를 덮어씁니다.") : null),
+    buttons: [
+      { label: "취소", ghost: true },
+      {
+        label: "불러오기", primary: true, onclick: async () => {
+          const code = normalizeResumeCode(input.value);
+          if (!code) return toast("이어하기 코드의 형식이 맞지 않습니다.", "info"), false;
+          if (hasOld && !(await confirmDialog("이 브라우저의 저장 데이터를 서버의 세이브로 바꿀까요?", { danger: true, yes: "불러오기" }))) return false;
+          try {
+            const g = importSave(await downloadSave(code));
+            setResumeCode(formatResumeCode(code));
+            g.time.speed = 0;
+            sfx("stamp");
+            onStart(g, false);
+          } catch (e) {
+            toast(`불러오지 못했습니다: ${e.message}`, "bad");
+            return false;
+          }
+        },
+      },
+    ],
+  });
+  setTimeout(() => input.focus(), 50);
 }
 
 function openNewGame(hasOld) {
