@@ -385,6 +385,20 @@ function buildPins() {
   mount(N.pinsEl, kids);
 }
 
+// 추리 평가 결과: 결말, 증거로 밝힌 수, 누가 매겼는지, 데스크의 총평, 기준마다 글과 근거의 평가
+const DOTS = (n) => "●".repeat(n) + "○".repeat(2 - n);
+function resultBlock(r) {
+  const t = r.tally;
+  return h(`div.nm-result.e-${r.ending}`,
+    h("div.nm-result-head", h("span", "추리 평가"), h("em", r.by === "llm" ? "AI 평가" : "규칙 평가 (오프라인)")),
+    h("div.nm-result-title", h("b", r.title), h("span", h("strong", String(t.proven)), ` / ${t.total} 증거로 밝힘`)),
+    r.accused?.length ? h("p.nm-result-warn", `가담하지 않은 사람을 공범으로 지목했습니다: ${r.accused.join(", ")}`) : null,
+    r.summary ? h("blockquote.nm-result-say", r.to ? h("cite", r.to) : null, r.summary) : null,
+    h("ol.nm-result-points", r.points.map((p) => h("li",
+      h("span.nm-rp-name", p.name),
+      h("span.nm-rp-score", { title: `글: ${p.claimText} · 근거: ${p.supportText}` }, h("i", "글"), DOTS(p.claim), h("i", "근거"), DOTS(p.support))))));
+}
+
 // ── 사건 개요 ──
 function renderCard(c) {
   const st = c.status || {};
@@ -396,10 +410,11 @@ function renderCard(c) {
     h("h3.nm-card-title", c.title),
     h("dl.nm-facts", row("장소", c.where), row("시점", c.when), row("이동", c.travel)),
     h("div.nm-outline", h("div.nm-outline-head", "알려진 사실"), c.outline.map((t) => h("p", t))),
-    h("p.nm-note", "지도에서 확인할 수 있는 내용은 여기까지입니다. 나머지는 현장에서 직접 조사하세요."),
+    st.result ? resultBlock(st.result) : h("p.nm-note", "지도에서 확인할 수 있는 내용은 여기까지입니다. 나머지는 현장에서 직접 조사하세요."),
     h("div.nm-now", h("label", st.started ? "현재 위치" : "첫 조사지"), h("b", st.started ? st.place || c.first.place : c.first.place), h("span", st.started ? st.clock || "" : c.first.clock)),
     h("div.nm-actions",
-      h("button.btn.primary.block.nm-go", { onclick: () => depart(c, false) }, icon("pin", 16), st.started ? "현장으로 돌아가기" : "현장으로 이동"),
+      st.result && N.opts.onReview ? h("button.btn.primary.block.nm-review", { onclick: () => !N.busy && N.opts.onReview(c) }, icon("doc", 16), st.done ? "첨삭 다시 보기" : "재현 장면과 첨삭 보기") : null,
+      h(`button.btn.${st.result ? "ghost" : "primary"}.block.nm-go`, { onclick: () => depart(c, false) }, icon("pin", 16), st.started ? "현장으로 돌아가기" : "현장으로 이동"),
       st.started ? h("button.btn.ghost.small.block", { onclick: () => depart(c, true) }, "처음부터 다시 취재") : null));
 }
 function selectCase(c) {
@@ -446,6 +461,7 @@ async function depart(c, restart) {
 // ── 열고 닫기 ──
 // opts: { cases: [사건 핀 + status{ started, done, clock, place }], me: { at } | null,
 //         onCase(c | null: 개요를 닫았다), beforeDepart(c, { restart }) → Promise<false | { restart, status? }>, onDepart(c, { restart }), onClose(),
+//         onReview(c): 평가 결과(status.result)가 있는 사건의 첨삭을 다시 연다,
 //         focus: 사건 id (열자마자 개요를 편다) }
 export async function openNation(id, opts) {
   if (!hasNationMap(id) || N.busy) return false;
