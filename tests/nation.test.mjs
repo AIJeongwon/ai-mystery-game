@@ -105,9 +105,17 @@ test("현장 취재로 진행하는 장: 새 게임은 프롤로그에서 시작
   // 프롤로그는 다음 장으로 넘어가지 않는다 (현장에서 돌아오는 길이 정해질 때까지)
   const beat = CHAPTERS.prologue.beats.at(-1);
   g.campaign.flags = { nationOpened: true, caseSeen: true, departed: true };
-  assert.ok(beat.objective.items.every((it) => it.check(g)));
+  const checked = () => beat.objective.items.filter((it) => it.check(g)).map((it) => it.id);
+  assert.deepEqual(checked(), ["nation", "case", "site"], "현장에 다녀왔지만 아직 추리를 내지 않았다");
   assert.equal(beat.done(g), false);
   assert.match(beat.objective.hint(g), /현장/);
+  assert.equal(beat.objective.title(g), "사건이 난 곳으로 간다");
+  // 추리를 내고 평가를 받으면 목표 칸이 결과로 바뀐다 (ui/fieldwork.js가 caseResult를 적는다)
+  g.campaign.flags.caseResult = { ending: "partial", title: "일부만 밝혀냈다", proven: 2, total: 4, by: "llm" };
+  assert.ok(beat.objective.items.every((it) => it.check(g)));
+  assert.equal(beat.objective.title(g), "취재 완료 · 일부만 밝혀냈다");
+  assert.match(beat.objective.hint(g), /^추리 평가: 2\/4 증거로 밝힘\. .*평가 결과/);
+  assert.equal(beat.done(g), false);
 });
 
 test("옛 프롤로그 도중의 저장은 새 프롤로그의 처음으로 돌아간다", (t) => {

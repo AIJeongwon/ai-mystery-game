@@ -73,7 +73,7 @@ function setObjective(b) {
   if (!b?.objective) c.objectives = [];
   else {
     const ob = typeof b.objective === "function" ? b.objective(G) : b.objective;
-    c.objectives = [{ chapter: ob.chapter ?? chapter().label, title: ob.title, hint: (typeof ob.hint === "function" ? ob.hint(G) : ob.hint) ?? "", items: ob.items.map((it) => ({ id: it.id, text: typeof it.text === "function" ? it.text(G) : it.text, done: false })) }];
+    c.objectives = [{ chapter: ob.chapter ?? chapter().label, title: typeof ob.title === "function" ? ob.title(G) : ob.title, hint: (typeof ob.hint === "function" ? ob.hint(G) : ob.hint) ?? "", items: ob.items.map((it) => ({ id: it.id, text: typeof it.text === "function" ? it.text(G) : it.text, done: false })) }];
   }
   emit("objective");
 }
@@ -82,9 +82,20 @@ function evalObjective(b) {
   if (!ob || !b?.objective) return true;
   const def = typeof b.objective === "function" ? b.objective(G) : b.objective;
   let changed = false, all = true;
+  // 제목이 상태를 따라 바뀌는 목표가 있다 (예: 사건을 마친 뒤)
+  const title = typeof def.title === "function" ? def.title(G) : def.title;
+  if (title !== undefined && ob.title !== title) {
+    ob.title = title;
+    changed = true;
+  }
   for (const it of def.items) {
-    const st = ob.items.find((x) => x.id === it.id);
-    if (!st) continue;
+    let st = ob.items.find((x) => x.id === it.id);
+    // 목표에 나중에 더한 항목은 그 전의 저장에 없다: 그 자리에서 채운다
+    if (!st) {
+      st = { id: it.id, text: typeof it.text === "function" ? it.text(G) : it.text, done: false };
+      ob.items.push(st);
+      changed = true;
+    }
     const text = typeof it.text === "function" ? it.text(G) : it.text;
     if (st.text !== text) {
       st.text = text;

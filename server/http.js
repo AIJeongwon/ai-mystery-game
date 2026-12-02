@@ -9,7 +9,8 @@ export function send(res, status, body) {
   res.end(data);
 }
 
-export function readBody(req, limit = 512 * 1024) {
+// 요청 본문을 글자 그대로 읽는다. 상한을 넘으면 413 오류로 끊는다.
+export function readText(req, limit = 512 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -20,13 +21,16 @@ export function readBody(req, limit = 512 * 1024) {
         req.destroy();
       } else chunks.push(c);
     });
-    req.on("end", () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
-      } catch {
-        reject(Object.assign(new Error("invalid json"), { status: 400 }));
-      }
-    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
+}
+
+export async function readBody(req, limit = 512 * 1024) {
+  const text = await readText(req, limit);
+  try {
+    return JSON.parse(text || "{}");
+  } catch {
+    throw Object.assign(new Error("invalid json"), { status: 400 });
+  }
 }

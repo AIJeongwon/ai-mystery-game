@@ -1,5 +1,6 @@
 // 현장의 인물 — 3D 모델과 동작. 모델(glb)이 아직 없으면 마네킹 대역을 세운다.
 // 동작은 glb 안의 클립 이름에서 읽는다: idle(서 있기), talk(말하기). 따로 내보낸 클립 파일은 def.clips에 적는다.
+// 말하기 클립이 없는 모델은 대화하는 동안 고개·목·가슴을 코드로 조금씩 움직인다(talkMotion). 한 줄이 나올 때(speak) 더 크게 움직인다.
 import * as THREE from "three";
 
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -36,7 +37,8 @@ export async function loadNpc(loader, def, at, yaw) {
   root.position.copy(at);
   root.rotation.y = yaw;
   const height = def.height || 1.65;
-  let mixer = null, headNode = null, placeholder = null;
+  let mixer = null, headNode = null, neckNode = null, chestNode = null, placeholder = null;
+  const rest = new Map(); // 클립이 움직이지 않는 뼈의 기본 자세: 매 프레임 여기서부터 움직여 회전이 쌓이지 않게 한다
   const actions = {};
 
   let gltf = null;
@@ -61,6 +63,8 @@ export async function loadNpc(loader, def, at, yaw) {
         o.frustumCulled = false; // 뼈대로 움직이는 메시는 경계 상자가 맞지 않는다
       }
       if (!headNode && o.isBone && /head/i.test(o.name) && !/end|top|nub/i.test(o.name)) headNode = o;
+      if (!neckNode && o.isBone && /neck/i.test(o.name)) neckNode = o;
+      if (o.isBone && /spine2|chest/i.test(o.name)) chestNode ||= o;
     });
     root.add(model);
     mixer = new THREE.AnimationMixer(model);
@@ -76,6 +80,8 @@ export async function loadNpc(loader, def, at, yaw) {
       actions[key] ||= mixer.clipAction(clip);
     }
     actions.idle ||= clips[0] ? mixer.clipAction(clips[0]) : null;
+    const animated = new Set(clips.flatMap((c) => c.tracks.map((tr) => tr.name.slice(0, tr.name.lastIndexOf(".")))));
+    for (const b of [headNode, neckNode, chestNode]) if (b && !animated.has(THREE.PropertyBinding.sanitizeNodeName(b.name)) && !animated.has(b.name)) rest.set(b, b.quaternion.clone());
     actions.idle?.play();
     // 끄덕임(agree)은 한 번만 하고 서 있기로 돌아온다
     if (actions.agree && actions.agree !== actions.idle) {
@@ -95,6 +101,7 @@ export async function loadNpc(loader, def, at, yaw) {
 
   const homeYaw = yaw;
   let talking = false, pulse = 0, t = Math.random() * 10;
+  let talkW = 0, voice = 0; // 대화 중인 정도(0~1, 부드럽게 오르내림), 방금 한 줄을 말한 기운(말할 때 1, 몇 초에 걸쳐 잦아듦)
   const head = new THREE.Vector3();
   const npc = {
     def, root, isPlaceholder: !gltf,
@@ -113,6 +120,7 @@ export async function loadNpc(loader, def, at, yaw) {
     },
     speak() {
       pulse = 1;
+      voice = 1;
     },
     nod() {
       pulse = 1;
@@ -135,10 +143,33 @@ export async function loadNpc(loader, def, at, yaw) {
         g.position.y = Math.sin(t * 1.4) * 0.004;
         g.rotation.x = (trust < 40 ? -0.05 : trust > 70 ? 0.03 : 0) + Math.sin(pulse * Math.PI) * 0.05;
         placeholder.head.rotation.x = Math.sin(pulse * Math.PI * 2) * 0.12 + (talking ? Math.sin(t * 5) * 0.02 : 0);
-      } else if (headNode && pulse > 0) {
-        headNode.rotation.x += Math.sin(pulse * Math.PI * 2) * 0.1;
+      } else {
+        for (const [b, q] of rest) b.quaternion.copy(q);
+        talkW += ((talking ? 1 : 0) - talkW) * Math.min(1, dt * 3);
+        voice = Math.max(0, voice - dt * 0.4);
+        talkMotion({ head: headNode, neck: neckNode, chest: chestNode }, t, talkW, voice, pulse);
       }
     },
+    // 시험용: 지금의 말하기 동작 세기
+    motion: () => ({ talkW, voice, pulse }),
   };
   return npc;
+}
+
+// 말하기 클립 없이 말하는 모습: 클립이 정한 자세 위에 작은 회전을 얹는다 (Mixamo 뼈대: x = 끄덕임, y = 좌우 돌림, z = 갸웃).
+// 듣는 동안(talkW)에는 숨과 가벼운 갸웃만, 말하는 동안(voice)에는 말의 박자처럼 고개가 오르내리고 가슴이 따라 움직인다.
+export function talkMotion(bones, t, talkW, voice, pulse) {
+  if (talkW < 0.001 && pulse <= 0) return;
+  const { head, neck, chest } = bones;
+  const say = voice * talkW;
+  if (head) {
+    head.rotateX(Math.sin(pulse * Math.PI * 2) * 0.1 + say * (Math.sin(t * 6.2) * 0.035 + Math.sin(t * 9.7) * 0.015));
+    head.rotateY(talkW * Math.sin(t * 0.9) * 0.05 + say * Math.sin(t * 2.3) * 0.06);
+    head.rotateZ(talkW * Math.sin(t * 0.7 + 1) * 0.035);
+  }
+  if (neck) neck.rotateX(say * Math.sin(t * 3.1 + 0.6) * 0.03);
+  if (chest) {
+    chest.rotateY(say * Math.sin(t * 1.6) * 0.035);
+    chest.rotateX(talkW * (0.02 + Math.sin(t * 1.2) * 0.008)); // 듣는 쪽으로 몸을 조금 기울인다
+  }
 }

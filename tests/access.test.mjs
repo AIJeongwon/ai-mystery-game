@@ -20,24 +20,24 @@ test("틀린 코드로 상태를 반복 조회해도 잠금 횟수가 늘지 않
   const ip = "health-only";
   for (let i = 0; i < 20; i++) assert.equal((await health("wrong", ip)).reason, "bad_code");
   assert.equal((await health("test-access-fixture", ip)).reason, null);
-  assert.equal(checkCode(req("test-access-fixture", ip), ip).ok, true);
+  assert.equal((await checkCode(req("test-access-fixture", ip), ip)).ok, true);
 });
 
 test("상태 조회는 기존 실패를 지우지 않고 실제 오류 8회는 15분 잠근다", async (t) => {
   const ip = "real-attempts", start = Date.now();
   t.mock.method(Date, "now", () => start);
-  for (let i = 0; i < 7; i++) assert.equal(checkCode(req("wrong", ip), ip).reason, "bad_code");
+  for (let i = 0; i < 7; i++) assert.equal((await checkCode(req("wrong", ip), ip)).reason, "bad_code");
   assert.equal((await health("test-access-fixture", ip)).reason, null);
-  assert.equal(checkCode(req("wrong", ip), ip).reason, "bad_code");
+  assert.equal((await checkCode(req("wrong", ip), ip)).reason, "bad_code");
   assert.equal((await health("test-access-fixture", ip)).reason, "locked");
-  assert.equal(checkCode(req("test-access-fixture", ip), ip).reason, "locked");
+  assert.equal((await checkCode(req("test-access-fixture", ip), ip)).reason, "locked");
   Date.now.mock.mockImplementation(() => start + 15 * 60_000 + 1);
-  assert.equal(checkCode(req("test-access-fixture", ip), ip).ok, true);
+  assert.equal((await checkCode(req("test-access-fixture", ip), ip)).ok, true);
 });
 
 test("코드가 없으면 상태 조회와 실제 시도 모두 코드를 요구한다", async () => {
   assert.equal((await health("", "no-code")).reason, "need_code");
-  assert.equal(checkCode(req("", "no-code"), "no-code").reason, "need_code");
+  assert.equal((await checkCode(req("", "no-code"), "no-code")).reason, "need_code");
 });
 
 test("자동 조회를 허용해도 다른 코드의 반복 대입은 제한한다", async (t) => {

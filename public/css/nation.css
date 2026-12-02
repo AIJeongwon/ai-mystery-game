@@ -104,6 +104,24 @@
 .nm-now span { font-size: 12.5px; color: var(--text-2); }
 .nm-actions { display: flex; flex-direction: column; gap: 8px; }
 .nm-go { height: 46px; font-size: 15px; }
+/* 추리 평가 결과 (사건을 마친 뒤의 개요 카드) */
+.nm-result { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-2); border-left: 3px solid var(--gold, #d6a64a); border-radius: 8px; background: rgba(255, 255, 255, 0.025); }
+.nm-result.e-solved { border-left-color: #5fbf86; }
+.nm-result.e-wrong, .nm-result.e-blank { border-left-color: var(--red-2, #c8402e); }
+.nm-result-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; letter-spacing: 0.24em; color: #ff9c8c; font-weight: 800; }
+.nm-result-head em { font-style: normal; letter-spacing: 0.02em; font-weight: 600; color: var(--text-2); }
+.nm-result-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nm-result-title b { font-family: var(--font-serif); font-size: 24px; font-weight: 900; }
+.nm-result-title span { font-size: 13px; color: var(--text-2); }
+.nm-result-title strong { font-size: 20px; color: var(--text-1, #fff); }
+.nm-result-warn { margin: 0; font-size: 13px; color: #ff9c8c; line-height: 1.5; }
+.nm-result-say { margin: 0; padding: 8px 12px; border-left: 2px solid var(--line-2); font-size: 13.5px; line-height: 1.65; color: var(--text-1, #eee); }
+.nm-result-say cite { display: block; font-style: normal; font-size: 11.5px; color: var(--text-2); margin-bottom: 2px; }
+.nm-result-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.nm-result-points li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+.nm-rp-name { color: var(--text-1, #eee); }
+.nm-rp-score { flex: none; font-size: 11px; letter-spacing: 0.08em; color: #e3b341; white-space: nowrap; }
+.nm-rp-score i { font-style: normal; color: var(--text-2); margin: 0 3px 0 8px; letter-spacing: 0; }
 @media (max-width: 860px) { .nm-card { width: 100%; top: auto; max-height: 72%; border-left: 0; border-top: 1px solid var(--line-2); transform: translateY(104%); } .nm-name { font-size: 24px; } .nm-hint { display: none; } #screen-game.nation-open:has(#nation.has-card) #objective { display: none; } }
 
 /* 떠날 때: 핀과 글씨가 걷히고 어두워진 뒤, 닿은 곳과 시각이 뜬다 */

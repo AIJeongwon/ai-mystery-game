@@ -18,10 +18,32 @@ let opening = false;
 let hideCaption = null;
 
 // 현장의 저장을 읽어 어디까지 했는지 알아낸다. 본 게임에서 떠난 적이 없으면 새 사건이다.
+// 추리를 냈으면 그 평가(결말, 기준별 점수, 데스크의 총평)도 함께 읽는다. 평가는 현장의 site/verdict.js가 이미 매겨 저장해 둔 것이다.
 async function readStatus(c, st) {
   if (!st?.at) return { started: false };
   const { SITES } = await import("../data/sites/index.js"); // 현장의 자료는 필요할 때만 읽는다
-  return { started: true, done: Boolean(st.flags?.[`${c.id}_done`]), clock: fmtClock(st.minute), place: SITES[st.at]?.place || "" };
+  const def = SITES[st.at];
+  let result = null;
+  if (st.verdict && def?.report) {
+    const { reviewView } = await import("../site/verdict.js");
+    const v = reviewView(def, st);
+    if (v) result = { ending: v.ending, title: v.title, by: v.by, summary: v.summary || "", accused: v.accused, tally: v.tally, to: def.report.to || "", points: v.points.map((p) => ({ name: p.name, claim: p.claim, support: p.support, claimText: p.claimText, supportText: p.supportText })) };
+  }
+  return { started: true, done: Boolean(st.flags?.[`${c.id}_done`]), clock: fmtClock(st.minute), place: def?.place || "", result };
+}
+// 목표 칸이 읽는 요약: 결말 이름과 증거로 밝힌 수 (campaign/prologue/index.js)
+function noteResult(result) {
+  const brief = result ? { ending: result.ending, title: result.title, proven: result.tally.proven, total: result.tally.total, by: result.by } : null;
+  const old = G.campaign.flags.caseResult || null;
+  if (JSON.stringify(old) === JSON.stringify(brief)) return;
+  if (brief) G.campaign.flags.caseResult = brief;
+  else {
+    // 처음부터 다시 취재해 평가가 지워졌다: 목표 칸의 "평가를 받는다"도 다시 비운다 (목표 항목은 한 번 채우면 스스로 비지 않는다)
+    delete G.campaign.flags.caseResult;
+    const item = G.campaign.objectives?.[0]?.items?.find((it) => it.id === "result");
+    if (item) item.done = false;
+  }
+  saveGame();
 }
 async function savedCase(c) {
   const { loadCaseProgress } = await import("../site/progress.js");
@@ -50,6 +72,9 @@ export async function enterNation(id, focus) {
     const g = G;
     const cases = await Promise.all(casesIn(id).map(async (c) => ({ ...c, status: await statusOf(c) })));
     if (G !== g) return;
+    const first = casesIn(HOME_BASE.country)[0];
+    const home = first && cases.find((c) => c.id === first.id);
+    if (home) noteResult(home.status.result);
     selectCountry(id);
     focusCountry(id, mapState.kMin * 5.5);
     const ok = await openNation(id, {
@@ -69,6 +94,11 @@ export async function enterNation(id, focus) {
         if (!old?.at) return { restart: true };
         const wipe = await confirmDialog(`이 기기에 취재하던 기록이 남아 있습니다 (${fmtClock(old.minute)}). 지우고 처음부터 다시 시작할까요?`, { title: "남아 있는 취재 기록", danger: true, yes: "지우고 새로 시작", no: "이어하기" });
         return wipe ? { restart: true } : { restart: false, status: await readStatus(c, old) };
+      },
+      // 평가를 받은 사건: 현장의 첨삭 화면을 바로 연다
+      onReview: (c) => {
+        setFieldStep("site");
+        location.href = `${siteUrl(c, false)}&review`;
       },
       onDepart: (c, { restart }) => {
         setFieldStep("site");
@@ -141,5 +171,10 @@ export function startFieldwork(isNew) {
   const first = casesIn(HOME_BASE.country)[0];
   if (isNew && first) caption(`${first.eyebrow} ${first.title}`, first.when, "세계지도에서 대한민국을 클릭하세요");
   // 이미 현장에 다녀온 저장이면 그 사건의 개요까지 바로 편다: 한 번만 누르면 현장으로 돌아간다
-  else if (G.campaign.flags.departed && first) setTimeout(() => enterNation(first.country, first.id), 700);
+  else if (G.campaign.flags.departed && first) {
+    setTimeout(() => enterNation(first.country, first.id), 700);
+    // 국가 지도를 열지 않아도 목표 칸이 평가 결과를 알도록 먼저 읽어 둔다
+    const g = G;
+    statusOf(first).then((s) => G === g && noteResult(s.result)).catch((e) => console.error("[fieldwork]", e));
+  }
 }
