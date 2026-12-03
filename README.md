@@ -79,7 +79,8 @@ tools/           회귀 지문, 밸런스 봇, 공유 실행과 점검, 에셋 �
 | [3D 현장](docs/dev/site.md) | 현장 엔진, 숨은 반응, 수첩, 조사 방식 화면, 추리 노트와 평가, 본 게임에서 들어가는 길, 에셋 제작 |
 | [서버와 공유](docs/dev/server.md) | 서버 API, 접속 코드와 한도, 공유 방법 |
 | [검증](docs/dev/testing.md) | 검사 명령, 시험 파일, 손으로 확인하는 범위 |
-| [Docker 구성과 배포](docs/dev/docker.md) | 컨테이너 구성과 서버 배포 설계안 (구현 전) |
+| [Docker 구성과 배포](docs/dev/docker.md) | 개발용 컨테이너 실행, 저장·한도 연동, 후속 배포 계획 |
+| [v0.1.0 릴리즈 안내](docs/releases/v0.1.0.md) | 포함 기능, 실행 방법, 검증 결과와 미확인 범위 |
 | [알려진 문제](docs/roadmap/known-issues.md) | 지금 있는 결함과 확인하지 못한 부분 |
 | [향후 개발 계획](docs/roadmap/plan.md) | 할 일의 순서, 제안, 정할 것 |
 | [시나리오 「부정행위」](docs/roadmap/scenario-one-question.md) · [평가 기록](docs/roadmap/one-question-evaluations.md) | "새로 시작"에서 여는 3D 사건(수능 AI 부정행위). 정한 것, 사건의 사실, 푸는 방식, 결말 (**스포일러**). 평가를 받아 고친 기록과 시연 5분의 차례 |
