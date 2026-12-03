@@ -13,6 +13,8 @@ curl -fsS http://127.0.0.1:5173/api/health
 
 게임 주소는 `http://127.0.0.1:5173`입니다. Caddy가 게임·지도·글꼴을 제공하고 API 요청을 중계합니다. API는 Compose에서 접속 코드와 공유 한도를 적용합니다. Docker 없이 `npm start`로 실행하면 기존 루프백·터널 판정을 사용합니다.
 
+Compose에서 LLM을 사용하려면 `.env`에 `ANTHROPIC_API_KEY`와 `ACCESS_CODE`를 함께 설정하고, 게임 타이틀의 접속 코드 입력란에 같은 코드를 입력합니다. `ACCESS_CODE`가 비어 있으면 API 키가 있어도 `share_off`로 AI 기능이 비활성화됩니다. 코드 없이도 규칙 모드로 플레이할 수 있습니다.
+
 | 서비스 간 통신 | 하는 일 |
 |---|---|
 | `web` → `api` | `/api/*` 요청 중계 (`front` 네트워크) |
@@ -27,7 +29,7 @@ curl -fsS http://127.0.0.1:5173/api/health
 
 ### 서버 저장 확인 (2026-12-01)
 
-격리한 Compose 프로젝트(`COMPOSE_PROJECT_NAME`을 따로 주고 끝나면 `down -v`)로 다음을 확인했습니다. Docker Compose v2.15.1, macOS.
+별도 `COMPOSE_PROJECT_NAME`을 사용한 격리 환경에서 다음을 확인한 기록입니다. Docker Compose v2.15.1, macOS.
 
 | 확인 | 결과 |
 |---|---|
@@ -40,11 +42,11 @@ curl -fsS http://127.0.0.1:5173/api/health
 | 접속 코드 잠금 | `ACCESS_CODE`를 둔 `api`에서 8번 틀려 잠근 뒤 `api`를 다시 만들어도 `locked`. 다른 IP는 통과 |
 | `db`를 멈췄을 때 | `/api/health`가 `db: "down"`, `saves: false`. 세이브 요청은 503(`store_down`). 다시 켜면 같은 세이브를 읽음 |
 
-## 후속 설계
+## 현재 구성과 후속 배포 계획
 
-아래 표와 배포 절차는 목표 구성을 설명합니다. 서버 세이브와 한도 집계 이전은 위와 같이 구현했습니다.
+네 서비스, 서버 세이브, Valkey 한도 집계는 개발용 Compose에 구현했습니다. 자동 HTTPS, 별도 운영용 Compose 파일, 접속 모드 설정과 호출 로그 DB 저장은 후속 배포 계획입니다.
 
-표시: **[제안]** 팀 합의 필요 / **[미정]** 미확정 항목
+표시: **[구현]** 현재 코드에 반영 / **[제안]** 후속 배포 계획 / **[미정]** 미확정 항목
 
 ## 컨테이너 구성
 
@@ -59,10 +61,10 @@ curl -fsS http://127.0.0.1:5173/api/health
 
 | 서비스 | 이미지 | 역할 |
 |---|---|---|
-| `web` | Caddy [제안] (Apache-2.0) | 정적 파일 서빙, `/api/*` 리버스 프록시, 배포 환경 자동 HTTPS |
+| `web` | Caddy [구현] (Apache-2.0) | 정적 파일 서빙, `/api/*` 리버스 프록시. 자동 HTTPS는 배포 계획 |
 | `api` | Node.js (MIT) | LLM 중계(모델·effort 고정), 접속 코드·한도, 서버 세이브, `/api/health` |
-| `db` | PostgreSQL (PostgreSQL License) | 서버 세이브, LLM 사용 기록 영속화 |
-| `cache` | Valkey [제안] (BSD-3-Clause) | 분당·일일 호출 수, 일일 예산, 접속 코드 잠금 집계 |
+| `db` | PostgreSQL (PostgreSQL License) | 서버 세이브. LLM 호출 로그 DB 저장은 미구현 |
+| `cache` | Valkey [구현] (BSD-3-Clause) | 분당·일일 호출 수, 일일 예산, 접속 코드 잠금 집계 |
 
 - 호스트에는 `web` 포트(`127.0.0.1:5173` 또는 배포 `80/443`)만 노출합니다. `api`는 `front`/`back` 양쪽 네트워크에, `db`·`cache`는 `back` 네트워크에만 둡니다.
 - LLM 응답이 최대 90초 걸릴 수 있으므로 `web` 프록시 타임아웃을 90초 이상으로 설정합니다.
@@ -71,13 +73,15 @@ curl -fsS http://127.0.0.1:5173/api/health
 
 | 볼륨 | 마운트 대상 | 저장 데이터 |
 |---|---|---|
-| `pgdata` | `db` 데이터 디렉터리 | 서버 세이브, LLM 사용 기록 |
+| `pgdata` | `db` 데이터 디렉터리 | 서버 세이브 |
 | `cachedata` | `cache` `/data` | 당일 호출 수·예산·잠금 상태 |
-| `webdata` | `web` `/data` (배포 전용) | HTTPS 인증서 |
+| `usage` | `api` `/app/usage` | 캐시 장애 시 메모리로 집계한 하루 합계 파일 |
+| `webdata` [제안] | `web` `/data` (배포 전용) | HTTPS 인증서. 현재 Compose에는 없음 |
 
-## 접속 제어 및 서버 세이브 [제안]
+## 현재 접속 제어와 후속 제안
 
-- **접속 모드 (`ACCESS_MODE`)**: 기존 프록시 헤더 판별 대신 `public`(배포 기본값, 모든 요청에 코드·한도 적용)과 `local`(로컬 개발 전용, 제한 없음)로 단순화합니다. 설정이 누락되면 기본적으로 차단 모드(`public`)로 동작합니다.
+- **Compose 접속 제어** **[구현]**: `CONTAINER_API=1`인 API는 외부 요청으로 판별해 LLM 접속 코드와 호출 한도를 적용합니다.
+- **접속 모드 (`ACCESS_MODE`)** **[제안]**: 기존 프록시 헤더 판별 대신 `public`(배포 기본값, 모든 요청에 코드·한도 적용)과 `local`(로컬 개발 전용, 제한 없음)로 단순화하는 계획입니다. 현재 서버는 이 변수를 사용하지 않습니다.
 - **서버 세이브 (`/api/saves`)** **[구현]**: 계정 없이 무작위 이어하기 코드(해시만 DB 저장)로 세이브를 맡깁니다. `saves`(코드 해시·칸·세이브 글) 표를 씁니다. `llm_usage`(호출 로그) 표는 만들지 않았습니다.
 - **한도 집계 (`server/limits.js`)** **[구현]**: 비동기 함수 넷(`takeSlot`, `recordUsage`, `clientState`, `usageSnapshot`)이 `cache`에 셉니다. `cache`가 응답하지 않으면 메모리로 셉니다.
 - **Docker 없는 실행 유지** **[구현]**: `DATABASE_URL`·`PGHOST`와 `CACHE_URL`이 없으면 기존처럼 단일 Node.js 서버(`npm start`)로 동작하고, 서버 저장은 꺼집니다.
@@ -87,29 +91,32 @@ curl -fsS http://127.0.0.1:5173/api/health
 | 변수 | 대상 | 용도 |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | `api` | Claude API 키 (런타임 주입, 이미지 미포함) |
-| `ACCESS_CODE`, `ACCESS_MODE` | `api` | 공유 접속 코드, `public` / `local` |
+| `ACCESS_CODE` | `api` | 외부 LLM 접속 코드 |
+| `ACCESS_MODE` [제안] | `api` | `public` / `local`. 현재 서버에서 사용하지 않음 |
 | `DAILY_BUDGET_USD`, `PER_CLIENT_DAILY_CALLS`, `PER_CLIENT_PER_MINUTE` | `api` | 호출 예산·한도 |
 | `POSTGRES_PASSWORD` | `db`, `api` | DB 비밀번호. Compose가 `api`에는 `PGPASSWORD`로 넘김 |
 | `PGHOST`·`PGUSER`·`PGDATABASE` 또는 `DATABASE_URL` | `api` | 서버 세이브 DB 연결 (Compose가 채움) |
 | `CACHE_URL` | `api` | 한도 집계 Valkey 주소 (Compose: `redis://cache:6379`) |
 | `SAVE_PER_MINUTE` | `api` | IP별 분당 저장·불러오기 요청 수 (기본 30) |
-| `SITE_ADDRESS` | `web` | 개발 `:8080` / 배포 도메인 |
+| `SITE_ADDRESS` [제안] | `web` | 배포 도메인. 현재 Caddy 설정은 `:8080` 고정 |
 
-## 예정 파일 배치 및 단계
+## 파일 배치와 구현 단계
 
 ```
-compose.yaml / compose.override.yaml / compose.prod.yaml
+docker-compose.yaml
 deploy/web/Dockerfile, deploy/web/Caddyfile
-deploy/api/Dockerfile, deploy/db/
+deploy/api/Dockerfile
 .dockerignore
 ```
 
-| 단계 | 브랜치 [제안] | 작업 내용 |
+운영용 Compose 파일과 DB 백업 구성은 후속 제안입니다. 앞의 세 단계는 [PR #18](https://github.com/AIJeongwon/ai-mystery-game/pull/18)의 `feature/server-saves`에서 함께 구현했습니다.
+
+| 단계 | 상태 | 작업 내용 |
 |---|---|---|
-| 1 | `feature/docker-compose` | `web`·`api`·`db`·`cache` Compose 구성 **[구현]** (`ACCESS_MODE`, `llm_usage` 기록은 하지 않음) |
-| 2 | `feature/server-save` | `/api/saves` 및 이어하기 코드 연동 **[구현]** |
-| 3 | `feature/limit-cache` | `server/limits.js`의 집계와 `server/access.js`의 접속 코드 잠금을 `cache`로 이전 **[구현]** |
-| 4 | `feature/deploy` | 클라우드 배포, 보호 점검 통과 후 임시 터널 스크립트(`tools/share.mjs` 등) 제거 |
+| 1 | 구현 | `web`·`api`·`db`·`cache` Compose 구성 (`ACCESS_MODE`, `llm_usage` 기록은 하지 않음) |
+| 2 | 구현 | `/api/saves` 및 이어하기 코드 연동 |
+| 3 | 구현 | `server/limits.js`의 집계와 `server/access.js`의 접속 코드 잠금을 `cache`로 이전 |
+| 4 | 후속 제안 | 클라우드 배포, 보호 점검 통과 후 임시 터널 스크립트(`tools/share.mjs` 등) 제거 |
 
 ## 사용 이미지와 라이선스
 
@@ -124,6 +131,6 @@ deploy/api/Dockerfile, deploy/db/
 
 ## 미정 항목 [미정]
 
-- `web` 서버 선택(Caddy vs nginx), `cache` 별도 운용 여부
-- 세이브 슬롯 수·크기 상한, 로컬/서버 세이브 충돌 처리 방식
+- 운영 환경의 도메인·HTTPS 설정, 캐시 장애 시 운영 정책
+- 서버 세이브는 현재 3칸·칸당 4MB 상한이며, 로컬/서버 세이브 충돌 정책의 추가 조정 여부
 - 배포 도메인, 백업 주기, 자동 배포(GitHub Actions) 전환 시점

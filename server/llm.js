@@ -4,14 +4,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import { MODEL, EFFORT, HAS_KEY, TASK_CAPS, MAX_CONCURRENT } from "./config.js";
 import { send, readBody } from "./http.js";
 import { whoIs, checkCode } from "./access.js";
-import { takeSlot, recordUsage } from "./limits.js";
+import { takeSlot, recordUsage, clientState } from "./limits.js";
 
 export const client = HAS_KEY ? new Anthropic({ maxRetries: 2, timeout: 90_000 }) : null;
 
 // 서버를 켠 뒤의 호출 통계 (내 PC의 상태 확인에서만 보인다)
 export const stats = { calls: 0, errors: 0, inputTokens: 0, outputTokens: 0, cacheRead: 0, byTask: {} };
 
-// 동시 요청 제한 (요금제 한도 보호)
+// 모델 호출과 사용량 정산이 끝날 때까지 슬롯을 유지한다.
 let active = 0;
 const waiters = [];
 async function withSlot(fn) {
@@ -22,6 +22,13 @@ async function withSlot(fn) {
   } finally {
     active--;
     waiters.shift()?.();
+  }
+}
+
+class BudgetExceededError extends Error {
+  constructor() {
+    super("일일 금액 예산에 도달했습니다.");
+    this.name = "BudgetExceededError";
   }
 }
 
@@ -66,19 +73,25 @@ async function callLLM(body, who) {
   }
 
   const t0 = Date.now();
-  const response = await withSlot(() => client.messages.create(params));
-  const ms = Date.now() - t0;
+  const { response, ms } = await withSlot(async () => {
+    // 대기 중 금액 예산이 소진될 수 있다. 접수 때 예약한 호출 횟수는 다시 차감하지 않는다.
+    if (who.remote && (await clientState(who.ip)).budget) throw new BudgetExceededError();
+    const response = await client.messages.create(params);
+    const ms = Date.now() - t0;
 
-  const u = response.usage || {};
-  stats.calls++;
-  stats.inputTokens += (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
-  stats.outputTokens += u.output_tokens || 0;
-  stats.cacheRead += u.cache_read_input_tokens || 0;
-  const bt = (stats.byTask[task] ||= { calls: 0, ms: 0, out: 0 });
-  bt.calls++;
-  bt.ms += ms;
-  bt.out += u.output_tokens || 0;
-  if (who.remote) await recordUsage(u);
+    const u = response.usage || {};
+    stats.calls++;
+    stats.inputTokens += (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+    stats.outputTokens += u.output_tokens || 0;
+    stats.cacheRead += u.cache_read_input_tokens || 0;
+    const bt = (stats.byTask[task] ||= { calls: 0, ms: 0, out: 0 });
+    bt.calls++;
+    bt.ms += ms;
+    bt.out += u.output_tokens || 0;
+    // 정산 후 슬롯을 반환해야 다음 대기 요청이 갱신된 금액으로 판단한다.
+    if (who.remote) await recordUsage(u);
+    return { response, ms };
+  });
 
   if (response.stop_reason === "refusal") {
     return { ok: false, error: "refusal", ms };
@@ -140,6 +153,7 @@ export async function handleLLM(req, res) {
     const result = await callLLM(body, who);
     return send(res, 200, result);
   } catch (error) {
+    if (error instanceof BudgetExceededError) return send(res, 429, { ok: false, error: "budget" });
     stats.errors++;
     if (error instanceof Anthropic.AuthenticationError) {
       console.error("[llm] 인증 실패: API 키를 확인하세요.");
