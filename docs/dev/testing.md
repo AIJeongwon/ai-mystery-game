@@ -8,7 +8,7 @@
 |---|---|---|
 | `npm run check` | `lint` → `test` → `regress` 순차 실행 | 불필요 |
 | `npm run lint` | ESLint 정적 분석 (`no-undef`, 중복 키, 미사용 변수) | 불필요 |
-| `npm test` | 자동 테스트 202건 실행 (`tests/*.test.mjs`) | 불필요 |
+| `npm test` | 자동 테스트 206건 실행 (`tests/*.test.mjs`) | 불필요 |
 | `npm run test:http` | 서버 HTTP 테스트 11건 실행 (`tests/http/*.test.mjs`) | 불필요 |
 | `npm run regress` | 시뮬레이션 회귀 지문 비교 (`tests/fixtures/regression-baseline.json`) | 불필요 |
 | `node tools/share-check.mjs` | 외부 접속 코드·한도·파일 보호 19항목 점검 ([서버와 공유](server.md)) | 필요 |
@@ -27,7 +27,14 @@
 | **인물 말하기 동작** | `npc.test.mjs` (3) | 말하기 클립 없는 모델의 고개 움직임, 대화 뒤 기본 자세 복귀(회전 누적 없음), 대사 뒤 잦아듦, 클립 위에 더해지는 움직임 |
 | **서버 세이브** | `saves.test.mjs` (8) | 메모리 저장소로 저장·불러오기, 코드 정규화와 해시 저장, 칸·메서드·본문 검사, 크기 상한, 분당 한도, 저장소 장애 시 503, 브라우저가 만든 코드의 형식. 실제 PostgreSQL·Valkey 연동은 [Docker 구성과 배포](docker.md)의 "서버 저장 확인" |
 | **LLM·서버 보안** | `llm-tasks.test.mjs` (2), `access.test.mjs` (5, 접속 코드 잠금 메모리 경로. Valkey 경로는 [Docker 구성과 배포](docker.md)의 "서버 저장 확인"), `client-safety.test.mjs` (3), `modules.test.mjs` (2) | 작업 목록·스키마 일치, 코드 잠금·출처 검사, XSS 이스케이프, 모듈 임포트 무결성 |
+| **LLM 대기열** | `llm-queue.test.mjs` (4) | 대기 중 금액 예산 소진 시 429 응답, 호출 횟수 중복 차감 방지, 모델 오류 후 슬롯 반환, 로컬 요청 제한 범위. 응답은 대역으로 바꾸며 실제 모델 API 호출은 차단 |
 | **예전 방식 엔진** | `world`, `press`, `canon`, `campaign`, `content`, `countries`, `save`, `settlement`, `disclosure`, `growth` | 규칙 엔진·콘텐츠 정합성 (`event-impact`, `field-save` 포함. A-1·A-18은 원본 `develop`에서 해결되어 `todo`가 없음) |
+
+## Valkey 대기열 검사
+
+기본 `npm test`의 대기열 검사는 메모리 집계로 실행합니다. 격리된 Valkey 주소를 검사 전용 환경 변수 `LLM_QUEUE_CACHE_URL`로 지정하고 `node --test tests/llm-queue.test.mjs`를 실행하면 같은 4건을 Valkey에서도 확인합니다. 서버의 일일 집계 코드를 그대로 실행하므로 검사 DB의 집계가 증가합니다. 이 검사는 운영 DB가 아닌 별도 검사 환경에서 실행합니다.
+
+Valkey 경로에서는 사용량 정산을 지연시켜 정산이 끝날 때까지 다음 모델 요청이 시작되지 않는 것도 확인합니다. 모델 응답은 두 경로 모두 대역이며 실제 API 키는 사용하지 않습니다.
 
 ## 브라우저 수동 확인 방법
 
